@@ -12,6 +12,7 @@ import { iniciarDados, desenharDados, rolarPericiaDireto, rolarArma } from './pa
 import { iniciarRegras, desenharRegras } from './painel-regras.js';
 import { iniciarCombate, desenharCombate } from './painel-combate.js';
 import { iniciarReferencia, desenharReferencia } from './painel-referencia.js';
+import { iniciarMestre, desenharMestre } from './painel-mestre.js';
 import { iniciarConstrutor, abrirConstrutor, temRascunho } from './construtor.js';
 
 const PAINEIS = {
@@ -19,6 +20,7 @@ const PAINEIS = {
   dados:      { desenhar: desenharDados },
   regras:     { desenhar: desenharRegras },
   combate:    { desenhar: desenharCombate },
+  mestre:     { desenhar: desenharMestre },
   referencia: { desenhar: desenharReferencia },
 };
 
@@ -129,6 +131,7 @@ async function iniciar() {
   iniciarRegras($('[data-painel="regras"]'));
   iniciarCombate($('[data-painel="combate"]'));
   iniciarReferencia($('[data-painel="referencia"]'));
+  iniciarMestre($('[data-painel="mestre"]'));
   iniciarConstrutor($('#construtor'), {
     aoCriar() { desenharSeletor(); atualizarBotaoRascunho(); irPara('ficha'); },
   });

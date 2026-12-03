@@ -42,6 +42,10 @@ combate. Roda no navegador, funciona sem internet e não pede conta nenhuma.
   impressa.
 - **Combate** — iniciativa na ordem do sistema (PJs rápidos → PNJs rápidos →
   PJs lentos → PNJs lentos), rodadas, vida dos inimigos e controle de reação.
+- **Mestre virtual** — uma IA conduz a campanha para o grupo todo ao mesmo
+  tempo: cada um entra na mesa pelo código, escreve o que o personagem faz e
+  rola no próprio aparelho os testes que o Mestre pede. Usa cotas grátis
+  (Gemini, com Groq de reserva) num servidor próprio; veja `mestre/LEIA.md`.
 - **Ajuda de mesa** — ações, reações, condições, CDs, lesões e o dado de trama.
 
 ## Por que ele é assim

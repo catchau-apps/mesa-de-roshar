@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="assets/css/ficha.css?v=15">
 <link rel="stylesheet" href="assets/css/folha.css?v=15">
 <link rel="stylesheet" href="assets/css/criacao.css?v=15">
+<link rel="stylesheet" href="assets/css/mestre.css?v=16">
 <script>
   (function () {
     try {
@@ -88,6 +89,12 @@
       </button>
     </li>
     <li role="presentation">
+      <button class="navegacao__botao" type="button" role="tab" data-aba="mestre" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" stroke-linejoin="round"/><path d="M8.5 9.5h7M8.5 12.5h4.5" stroke-linecap="round"/></svg>
+        Mestre
+      </button>
+    </li>
+    <li role="presentation">
       <button class="navegacao__botao" type="button" role="tab" data-aba="referencia" aria-selected="false" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-4.2M12 8.2h.01" stroke-linecap="round"/></svg>
         Ajuda
@@ -101,6 +108,7 @@
   <section class="painel" data-painel="dados" role="tabpanel" tabindex="-1" hidden></section>
   <section class="painel" data-painel="regras" role="tabpanel" tabindex="-1" hidden></section>
   <section class="painel" data-painel="combate" role="tabpanel" tabindex="-1" hidden></section>
+  <section class="painel" data-painel="mestre" role="tabpanel" tabindex="-1" hidden></section>
   <section class="painel" data-painel="referencia" role="tabpanel" tabindex="-1" hidden></section>
 </main>
 
@@ -157,6 +165,6 @@
 <div class="recado" id="recado" role="status" aria-live="polite" data-visivel="false"></div>
 
 <script src="assets/js/tema.js?v=15"></script>
-<script type="module" src="assets/js/app.js?v=15"></script>
+<script type="module" src="assets/js/app.js?v=16"></script>
 </body>
 </html>

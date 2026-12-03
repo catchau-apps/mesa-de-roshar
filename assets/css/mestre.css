@@ -1,0 +1,106 @@
+/* =========================================================================
+   mestre.css — a tela do Mestre virtual
+   ========================================================================= */
+
+.mestre{ display:grid; gap:1rem }
+.mestre__anuncio{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.mestre__centro{ text-align:center; display:grid; gap:.8rem; justify-items:center; padding-block:1.8rem }
+.mestre__centro h3{ font-family:var(--f-titulo); font-size:1.25rem; margin:0 }
+.mestre__centro p{ max-width:48ch; margin:0; color:var(--tinta-2) }
+.mestre__convite{ margin-bottom:1rem }
+.mestre__quem{ margin:0; font-size:1.02rem }
+
+/* aviso de novidade na aba, quando o jogador está em outra tela */
+.navegacao__botao[data-aba="mestre"]{ position:relative }
+.navegacao__botao[data-novidade="true"]::after{
+  content:""; position:absolute; top:.45rem; right:.45rem;
+  width:9px; height:9px; border-radius:50%; background:var(--ambar);
+  box-shadow:0 0 0 2px var(--papel);
+}
+
+/* ---- topo */
+.mestre__linha-topo{ display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap }
+.mestre__linha-topo .campo__rotulo{ display:block }
+.mestre__codigo{ font-size:1.5rem; letter-spacing:.14em; color:var(--luz) }
+.mestre__alerta{ margin:.7rem 0 0; color:var(--granada); font-weight:600; font-size:.9rem }
+.mestre__jogadores{ list-style:none; margin:.9rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.5rem }
+.mestre__jogadores li{
+  display:flex; align-items:center; gap:.45rem; min-width:0;
+  padding:.4rem .7rem; border:1px solid var(--borda); border-radius:999px;
+  background:var(--papel); font-size:.88rem; overflow-wrap:anywhere;
+}
+.mestre__jogadores small{ color:var(--tinta-3) }
+.mestre__jogadores li.fora{ opacity:.7 }
+.mestre__ponto{ width:8px; height:8px; border-radius:50%; background:var(--verde); flex:none }
+.fora .mestre__ponto{ background:transparent; border:1.5px solid var(--tinta-3) }
+.mestre__cena{ margin:.8rem 0 0; color:var(--tinta-2); font-size:.92rem }
+
+/* ---- história */
+.mestre__historia{ overflow:hidden }
+.mestre__rolo{
+  max-height:min(62vh, 680px); overflow-y:auto; padding:1.1rem;
+  display:grid; gap:.9rem; overscroll-behavior:contain;
+}
+.mestre__rolo:focus-visible{ outline:2px solid var(--luz); outline-offset:-2px }
+.fala{ margin:0; max-width:72ch }
+.fala__quem{
+  display:block; font-size:.72rem; font-weight:700; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--tinta-3); margin-bottom:.25rem;
+}
+.fala__texto p{ margin:0 0 .6rem; line-height:1.6; overflow-wrap:anywhere }
+.fala__texto p:last-child{ margin-bottom:0 }
+.fala--mestre .fala__texto{ font-family:var(--f-titulo); font-size:1.08rem; color:var(--tinta) }
+.fala--mestre .fala__quem{ color:var(--luz) }
+.fala--acao{
+  justify-self:end; text-align:left; padding:.6rem .85rem;
+  border-radius:var(--r-m) var(--r-m) 4px var(--r-m);
+  background:var(--papel-2); border:1px solid var(--borda);
+}
+.fala--minha{ background:var(--luz-fundo); border-color:color-mix(in srgb,var(--luz) 30%,transparent) }
+.fala--rolagem{ font-size:.88rem; color:var(--tinta-2) }
+.fala--rolagem small{ color:var(--tinta-3) }
+.fala--sistema{ font-size:.82rem; color:var(--tinta-3); font-style:italic }
+.fala__efeitos{
+  margin:.6rem 0 0; padding:.5rem .8rem; list-style:none; font-size:.86rem;
+  border-left:3px solid var(--granada); background:var(--granada-fundo); border-radius:4px;
+}
+
+/* ---- situação */
+.mestre__pensando, .mestre__aguardando{ margin:0; color:var(--tinta-2); font-style:italic }
+.mestre__pontinhos{ display:inline-flex; gap:3px; margin-right:.3rem; vertical-align:middle }
+.mestre__pontinhos i{ width:6px; height:6px; border-radius:50%; background:var(--luz); animation:pulsar 1.2s infinite ease-in-out }
+.mestre__pontinhos i:nth-child(2){ animation-delay:.2s }
+.mestre__pontinhos i:nth-child(3){ animation-delay:.4s }
+@keyframes pulsar{ 0%,80%,100%{ opacity:.25 } 40%{ opacity:1 } }
+@media (prefers-reduced-motion:reduce){ .mestre__pontinhos i{ animation:none; opacity:.8 } }
+.mestre__erro{ align-items:center; justify-content:space-between; flex-wrap:wrap }
+
+/* ---- vez do jogador */
+.mestre__teste{ border-color:var(--ambar); box-shadow:0 0 0 3px var(--ambar-fundo) }
+.mestre__teste h3{ font-family:var(--f-titulo); font-size:1.35rem; margin:.2rem 0 .3rem }
+.mestre__teste h3 small{ font-size:.9rem; color:var(--tinta-3); font-family:var(--f-texto) }
+.mestre__teste p{ margin:0 0 .6rem }
+.mestre__esperando{ margin:0; color:var(--tinta-2); font-size:.9rem }
+.mestre__acao-enviada p{ margin:.2rem 0 .6rem; overflow-wrap:anywhere }
+.mestre__compositor textarea, .mestre__extras textarea, [data-regiao="comecar"] textarea{
+  width:100%; resize:vertical; min-height:5.5rem; font:inherit; line-height:1.5;
+}
+.mestre__continuar{ display:flex; align-items:center; justify-content:space-between; gap:.6rem 1rem; flex-wrap:wrap }
+.mestre__continuar .campo__dica{ margin:0 }
+
+/* ---- combate */
+.mestre__inimigos{ list-style:none; margin:.6rem 0 0; padding:0; display:grid; gap:.7rem }
+.mestre__inimigo-linha{ display:flex; justify-content:space-between; gap:.8rem; flex-wrap:wrap }
+.mestre__inimigos small{ color:var(--tinta-3) }
+.mestre__barra{ height:8px; border-radius:99px; background:var(--papel-2); overflow:hidden; margin:.3rem 0 }
+.mestre__barra i{ display:block; height:100%; background:var(--granada) }
+
+/* ---- extras */
+.mestre__extras > summary{ cursor:pointer; list-style:none }
+.mestre__extras > summary::-webkit-details-marker{ display:none }
+.mestre__extras > summary::after{ content:"▾"; color:var(--tinta-3); margin-left:.4rem }
+.mestre__extras[open] > summary::after{ content:"▴" }
+.mestre__extras:not([open]) > summary{ border-bottom:none }
+.mestre__divisor{ border:none; border-top:1px solid var(--borda); margin:1rem 0 }
+.mestre__tons{ border:none; padding:0; margin:.9rem 0 0 }
+.mestre__tons legend{ margin-bottom:.4rem }

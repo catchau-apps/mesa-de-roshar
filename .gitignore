@@ -17,3 +17,7 @@ ferramentas/meus_arquivos.txt
 
 # configuracao local do Claude (servidor de preview)
 .claude/
+
+# servidor do Mestre (wrangler local)
+.wrangler/
+mestre/.dev.vars

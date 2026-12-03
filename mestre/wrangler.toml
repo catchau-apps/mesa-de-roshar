@@ -1,0 +1,26 @@
+# Mestre virtual da Mesa de Roshar — Cloudflare Worker (plano grátis).
+# Segredos (nunca neste arquivo): GEMINI_API_KEY, GROQ_API_KEY, CHAVE_MESA.
+# Passo a passo em LEIA.md.
+
+name = "mesa-roshar-mestre"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "SALA"
+class_name = "Sala"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala"]
+
+[vars]
+# Sites que podem abrir uma mesa. O GitHub Pages do grupo + teste local.
+ORIGENS = "https://catchau-apps.github.io,http://localhost:8765,http://127.0.0.1:8765"
+# Ordem de tentativa: o primeiro que responder narra. 429 (cota) pula para o próximo.
+MODELOS = "gemini:gemini-3.8-flash,gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,groq:llama-3.3-70b-versatile"
+# Teto de chamadas à IA por mesa por dia (freio contra loop ou abuso).
+LIMITE_DIARIO = "300"

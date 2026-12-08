@@ -9,6 +9,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { perguntarAoMestre } from './ia.js';
 import { montarPedido, periciasDoJogo, condicoesDoJogo } from './prompt.js';
+import { limparDuvida, montarDuvida, arrumarResposta, montarTermos, termosValidos, limparTermos } from './duvida.js';
+
+const LIMITE_DUVIDAS = 400;   // perguntas por dia, somando todo o grupo
 
 const LOG_MAXIMO = 300;       // entradas guardadas por mesa
 const LOG_ENVIADO = 120;      // entradas mandadas a cada atualização
@@ -38,6 +41,17 @@ export default {
         senha: Boolean(env.CHAVE_MESA),
         teste: env.IA_FALSA === '1',
       }, { headers: cabecalhosCors(origemOk ? origem : '') });
+    }
+
+    // Tirador de dúvidas: um pedido e uma resposta, sem sala. O contador do
+    // dia mora num Durable Object só dele.
+    if (url.pathname === '/duvida') {
+      if (!origemOk) return new Response('Origem não permitida', { status: 403 });
+      const cors = { ...cabecalhosCors(origem), 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' };
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      if (req.method !== 'POST') return new Response('Use POST', { status: 405, headers: cors });
+      const resposta = await env.SALA.get(env.SALA.idFromName('_duvidas')).fetch(req);
+      return new Response(resposta.body, { status: resposta.status, headers: { ...cors, 'content-type': 'application/json' } });
     }
 
     const m = url.pathname.match(/^\/sala\/([A-Z0-9]{4,10})$/);
@@ -88,7 +102,8 @@ export class Sala extends DurableObject {
     await this.ctx.storage.put('estado', e);
   }
 
-  async fetch() {
+  async fetch(req) {
+    if (new URL(req.url).pathname === '/duvida') return this.responderDuvida(req);
     const par = new WebSocketPair();
     this.ctx.acceptWebSocket(par[1]);
     par[1].serializeAttachment({ pid: null, ok: false });
@@ -417,6 +432,45 @@ export class Sala extends DurableObject {
 }
 
 /* ---------------------------------------------------------- utilidades */
+Sala.prototype.responderDuvida = async function responderDuvida(req) {
+  const erro = (status, texto) => Response.json({ ok: false, texto }, { status });
+  let corpo;
+  try { corpo = await req.json(); } catch (e) { return erro(400, 'Pedido ilegível.'); }
+  if (!this.env.CHAVE_MESA) return erro(503, 'O servidor ainda não tem a senha da mesa configurada.');
+  if (!iguais(String(corpo?.chave || ''), this.env.CHAVE_MESA)) {
+    return erro(401, 'A senha da mesa deste aparelho não confere. Entre de novo com a senha do grupo.');
+  }
+  const pedido = limparDuvida(corpo);
+  if (pedido.pergunta.length < 3) return erro(400, 'Escreva a pergunta.');
+
+  const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);   // dia de Brasília
+  const uso = (await this.ctx.storage.get('uso-duvidas')) || { dia: '', n: 0 };
+  if (uso.dia !== hoje) { uso.dia = hoje; uso.n = 0; }
+  if (uso.n >= LIMITE_DUVIDAS) return erro(429, 'O grupo já fez muitas perguntas hoje. O limite volta à meia-noite.');
+  uso.n += 1;
+  await this.ctx.storage.put('uso-duvidas', uso);
+
+  this.pausadosDuvida ||= {};
+  if (corpo.etapa === 'termos') {
+    // não conta no limite do dia: é barata e não leva texto dos livros
+    uso.n -= 1; await this.ctx.storage.put('uso-duvidas', uso);
+    try {
+      const { json } = await perguntarAoMestre(this.env, () => montarTermos(pedido), this.pausadosDuvida,
+        { temperatura: 0.1, valido: termosValidos });
+      return Response.json({ ok: true, termos: limparTermos(json) });
+    } catch (err) {
+      return Response.json({ ok: true, termos: [] });   // sem termos, a busca segue só com a pergunta
+    }
+  }
+  try {
+    const { json, provedor } = await perguntarAoMestre(this.env, (orc) => montarDuvida(pedido, orc), this.pausadosDuvida,
+      { temperatura: 0.2, valido: (j) => typeof j.resposta === 'string' && j.resposta.trim() });
+    return Response.json({ ok: true, ...arrumarResposta(json, pedido.trechos), reserva: provedor === 'groq' });
+  } catch (err) {
+    return erro(503, mensagemDeErro(err).replace('Toque em "Mestre, continue" para tentar de novo.', 'Tente de novo daqui a pouco.'));
+  }
+};
+
 function iguais(a, b) {
   if (a.length !== b.length) return false;
   let d = 0;

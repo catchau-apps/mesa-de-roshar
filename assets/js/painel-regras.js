@@ -6,6 +6,7 @@ import { jogoAtual } from './sistema.js';
 import { fichaAtual } from './estado.js';
 import { pacoteAtual, buscar, livrosDoPacote, realcar, instalarPacote, removerPacote, nomeDoLivro, temMistborn } from './pacote.js';
 import { esc, recado, ligarAcoes, icone, confirmar } from './ui.js';
+import { cartaoDuvidas, ligarDuvidas } from './duvidas.js';
 
 let raiz;
 let consulta = '';
@@ -14,6 +15,7 @@ let esperando;
 /* O jogo da aba começa no da ficha aberta; trocar aqui não mexe na ficha.
    Se a ficha mudar de jogo, a aba acompanha de novo. */
 let jogo = '';
+let modo = 'perguntar';   // 'perguntar' (IA) ou 'buscar' (texto)
 let jogoDaFicha = '';
 
 const ATALHOS = [
@@ -97,6 +99,12 @@ function comPacote() {
         <strong>Mistborn</strong><small>Alomancia, Feruquemia e brumas</small></button>
     </div>` : ''}
 
+    <div class="abas-modo" role="tablist" aria-label="Como procurar">
+      <button type="button" role="tab" data-acao="modo" data-modo="perguntar" aria-selected="${modo === 'perguntar'}">Perguntar à IA</button>
+      <button type="button" role="tab" data-acao="modo" data-modo="buscar" aria-selected="${modo === 'buscar'}">Buscar no texto</button>
+    </div>
+
+    ${modo === 'perguntar' ? cartaoDuvidas(jogo) : `
     <section class="cartao">
       <div class="cartao__corpo">
         <div class="busca">
@@ -117,7 +125,7 @@ function comPacote() {
 
     <div style="margin-top:1rem" aria-live="polite">
       ${resultados ? listaResultados(resultados) : atalhos()}
-    </div>
+    </div>`}
 
     <p class="regras__rodape">
       Os livros ficam guardados só neste aparelho.
@@ -162,6 +170,8 @@ function ligar() {
 
     jogo(alvo) { jogo = alvo.dataset.jogo; livro = ''; desenharRegras(); },
 
+    modo(alvo) { modo = alvo.dataset.modo; desenharRegras(); raiz.querySelector(modo === 'buscar' ? '[data-busca]' : '[data-duvida-texto]')?.focus(); },
+
     atalho(alvo) {
       consulta = alvo.dataset.termo;
       desenharRegras();
@@ -191,6 +201,8 @@ function ligar() {
       recado('Pacote removido');
     },
   });
+
+  ligarDuvidas(raiz, desenharRegras);
 
   raiz.addEventListener('input', (ev) => {
     if (!ev.target.matches('[data-busca]')) return;

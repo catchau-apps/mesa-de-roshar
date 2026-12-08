@@ -60,14 +60,14 @@ function fichaNaMesa() {
   return ST.fichas.find((f) => f.id === id) || fichaAtual();
 }
 
-function enderecoServidor() {
+export function enderecoServidor() {
   const proprio = localStorage.getItem(CH.servidor);
   if (proprio) return proprio.replace(/\/$/, '');
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return 'ws://127.0.0.1:8787';
   return 'wss://mesa-roshar-mestre.catchau-apps.workers.dev';
 }
 
-async function chaveDaMesa() {
+export async function chaveDaMesa() {
   const senha = localStorage.getItem('mesa-roshar:senha');
   if (!senha) return null;
   const bytes = new TextEncoder().encode('mesa-roshar-mestre:' + normalizar(senha).trim());

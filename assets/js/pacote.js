@@ -266,3 +266,80 @@ export function realcar(texto, termos, escapar) {
   }
   return html;
 }
+
+/* ---- Trechos para o tirador de dúvidas.
+   A pergunta é aberta ("posso me empurrar no meio do salto?"), então não dá
+   para exigir todas as palavras como na busca comum. Cada palavra que importa
+   vale pelo quanto é rara nos livros (palavra comum quase não pesa), e a
+   página que junta mais palavras diferentes ganha. O trecho é a janela da
+   página onde as palavras se concentram. */
+const PALAVRAS_VAZIAS = new Set(('a o as os um uma uns umas de da do das dos em na no nas nos por pelo pela pelos pelas para pra pro ' +
+  'com sem e ou mas que se ao aos à às eu tu ele ela nos vos eles elas me te lhe meu minha seu sua isso isto esse essa este esta ' +
+  'aquele aquela como quando onde qual quais quanto quantos quantas porque porquê ser estar ter haver fazer posso pode podem ' +
+  'consigo consegue preciso precisa devo deve tem tenho há foi era sou é são está estou estão vai vou fica ficar já mais menos ' +
+  'muito muita pouco também só sim não nao entao então algum alguma alguem alguém outro outra todo toda tudo cada mesmo ' +
+  'regra regras jogo jogador personagem livro funciona funcionam acontece usar uso usa').split(/\s+/).map((p) => normalizar(p)));
+
+const raiz = (p) => (p.length > 5 && p.endsWith('s') ? p.slice(0, -1) : p);
+const palavrasDe = (texto) => normalizar(texto).split(/[^a-z0-9]+/)
+  .filter((p) => p.length >= 3 && !PALAVRAS_VAZIAS.has(p)).map(raiz);
+
+export function trechosParaPergunta(pergunta, { jogo = jogoAtual(), anterior = '', termos = [], limite = 8, tamanho = 1600 } = {}) {
+  if (!PACOTE) return [];
+  const pesos = new Map();
+  for (const p of palavrasDe(anterior)) pesos.set(p, 0.5);
+  for (const p of palavrasDe(pergunta)) pesos.set(p, 1);
+  // termos de regra sugeridos pela IA: valem mais, e a expressão inteira vale como uma palavra só
+  for (const t of termos) {
+    const n = normalizar(t).trim();
+    if (n.length >= 3) pesos.set(n.includes(' ') ? n : raiz(n), 1.6);
+  }
+  if (!pesos.size) return [];
+  const paginas = PACOTE.paginas.filter((p) => livroDoJogo(p.livro, jogo));
+  const raridade = new Map();
+  for (const termo of pesos.keys()) {
+    const df = paginas.reduce((n, p) => n + (p.norm.includes(termo) ? 1 : 0), 0);
+    raridade.set(termo, df ? Math.log(1 + paginas.length / df) : 0);
+  }
+  const totalPeso = [...pesos].reduce((s, [t, w]) => s + w * raridade.get(t), 0) || 1;
+
+  const achados = [];
+  for (const pagina of paginas) {
+    let pontos = 0, cobre = 0;
+    for (const [termo, w] of pesos) {
+      const vezes = pagina.norm.split(termo).length - 1;
+      if (!vezes) continue;
+      const r = raridade.get(termo);
+      pontos += w * r * (1 + Math.log(vezes));
+      cobre += w * r;
+      if ((pagina.titulos || []).some((t) => normalizar(t).includes(termo))) pontos += w * r * 1.5;
+    }
+    if (!pontos) continue;
+    pontos *= 0.4 + (cobre / totalPeso) ** 2;     // juntar as palavras vale mais que repetir uma
+    if (pagina.livro === 'Regras' || pagina.livro === 'Mistborn') pontos *= 1.15;
+    if (/^vdoc\.pub_mistborn/.test(pagina.livro)) pontos *= 0.45;   // sistema antigo, em inglês
+    achados.push({ pagina, pontos });
+  }
+  achados.sort((a, b) => b.pontos - a.pontos);
+
+  return achados.slice(0, limite).map(({ pagina }) => {
+    // a janela com mais palavras da pergunta dentro dela
+    const posicoes = [];
+    for (const termo of pesos.keys()) {
+      let i = pagina.norm.indexOf(termo);
+      while (i >= 0 && posicoes.length < 400) { posicoes.push(i); i = pagina.norm.indexOf(termo, i + termo.length); }
+    }
+    posicoes.sort((a, b) => a - b);
+    let melhor = 0, melhorConta = -1;
+    for (let a = 0, b = 0; a < posicoes.length; a++) {
+      while (b < posicoes.length && posicoes[b] < posicoes[a] + tamanho - 300) b++;
+      if (b - a > melhorConta) { melhorConta = b - a; melhor = posicoes[a]; }
+    }
+    const inicio = Math.max(0, Math.min(melhor - 300, pagina.texto.length - tamanho));
+    return {
+      livro: nomeDoLivro(pagina.livro), pagina: pagina.pagina,
+      texto: (inicio > 0 ? '…' : '') + pagina.texto.slice(inicio, inicio + tamanho)
+        + (inicio + tamanho < pagina.texto.length ? '…' : ''),
+    };
+  });
+}

@@ -26,14 +26,14 @@ class ErroDoModelo extends Error {
   constructor(mensagem, { cota = false } = {}) { super(mensagem); this.cota = cota; }
 }
 
-async function chamarGemini(env, modelo, sistema, usuario) {
+async function chamarGemini(env, modelo, sistema, usuario, temperatura = 0.9) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: sistema }] },
       contents: [{ role: 'user', parts: [{ text: usuario }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.9, maxOutputTokens: 6144 },
+      generationConfig: { responseMimeType: 'application/json', temperature: temperatura, maxOutputTokens: 6144 },
     }),
     signal: AbortSignal.timeout(TEMPO_MAXIMO),
   });
@@ -48,7 +48,7 @@ async function chamarGemini(env, modelo, sistema, usuario) {
   return texto;
 }
 
-async function chamarGroq(env, modelo, sistema, usuario) {
+async function chamarGroq(env, modelo, sistema, usuario, temperatura = 0.9) {
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${env.GROQ_API_KEY}` },
@@ -56,7 +56,7 @@ async function chamarGroq(env, modelo, sistema, usuario) {
       model: modelo,
       messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }],
       response_format: { type: 'json_object' },
-      temperature: 0.9,
+      temperature: temperatura,
       max_tokens: 2500,
     }),
     signal: AbortSignal.timeout(TEMPO_MAXIMO),
@@ -74,6 +74,8 @@ async function chamarGroq(env, modelo, sistema, usuario) {
 /* Modo de teste local (IA_FALSA=1): devolve um Mestre de mentira que pede um
    teste na primeira jogada e narra o resultado depois, sem gastar cota. */
 function chamarFalsa(usuario) {
+  if (/PERGUNTA DO JOGADOR:/.test(usuario)) return duvidaFalsa(usuario);
+  if (/PERGUNTA PARA BUSCA:/.test(usuario)) return JSON.stringify({ termos: ['Inconsciente', 'Lesões', 'Alomancia de Aço'] });
   const nomes = [...usuario.matchAll(/^- (.+?) \(jogador/gm)].map((m) => m[1]);
   const temResultado = /RESULTADOS DOS TESTES PEDIDOS:\n- /.test(usuario);
   const inicio = /COMECE A CAMPANHA/.test(usuario);
@@ -93,6 +95,19 @@ function chamarFalsa(usuario) {
   });
 }
 
+/* Tirador de dúvidas de mentira: responde citando o primeiro trecho. */
+function duvidaFalsa(usuario) {
+  const ids = [...usuario.matchAll(/^\[(\d+)\] /gm)].map((m) => Number(m[1]));
+  if (!ids.length) return JSON.stringify({ achou: false, resposta: 'Não achei isso nos trechos dos livros.', sugestoes: ['Tente com o nome da regra'] });
+  return JSON.stringify({
+    achou: true,
+    resposta: `Teste local: a regra está no trecho [${ids[0]}]${ids[1] ? ` e completa no [${ids[1]}]` : ''}.
+
+Segundo parágrafo de teste, com **negrito**.`,
+    sugestoes: ['E se eu estiver Exausto?'],
+  });
+}
+
 /** Lê o JSON mesmo quando o modelo embrulha em ```json ... ```. */
 export function lerJson(texto) {
   try { return JSON.parse(texto); } catch (e) { /* tenta recortar */ }
@@ -107,7 +122,7 @@ export function lerJson(texto) {
  * do tamanho certo para o provedor. `pausados` = { "gemini:modelo": ateMs }
  * evita bater de novo num modelo cuja cota acabou há pouco.
  */
-export async function perguntarAoMestre(env, montar, pausados = {}) {
+export async function perguntarAoMestre(env, montar, pausados = {}, { temperatura = 0.9, valido = (j) => typeof j.narracao === 'string' && j.narracao.trim() } = {}) {
   const modelos = listaDeModelos(env);
   if (!modelos.length) throw new Error('sem-chaves');
   const erros = [];
@@ -120,11 +135,11 @@ export async function perguntarAoMestre(env, montar, pausados = {}) {
     algumTentado = true;
     const { sistema, usuario } = montar(ORCAMENTO[m.provedor] || 15_000);
     try {
-      const texto = m.provedor === 'gemini' ? await chamarGemini(env, m.modelo, sistema, usuario)
-                  : m.provedor === 'groq'   ? await chamarGroq(env, m.modelo, sistema, usuario)
+      const texto = m.provedor === 'gemini' ? await chamarGemini(env, m.modelo, sistema, usuario, temperatura)
+                  : m.provedor === 'groq'   ? await chamarGroq(env, m.modelo, sistema, usuario, temperatura)
                   : chamarFalsa(usuario);
       const json = lerJson(texto);
-      if (typeof json.narracao !== 'string' || !json.narracao.trim()) throw new Error('sem narração');
+      if (!valido(json)) throw new Error('resposta fora do formato');
       return { json, provedor: m.provedor, modelo: m.modelo, erros };
     } catch (e) {
       erros.push(`${nome}: ${e.message}`);

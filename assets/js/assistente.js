@@ -27,6 +27,18 @@ function medida(rotulo, gasto, total, dica = '') {
     </div>`;
 }
 
+/** O que ainda falta distribuir no nível atual (para o aviso da ficha). */
+export function pendenciasProgressao(f) {
+  const orcamento = orcamentoAte(f.nivel, f.atributos.for || 0);
+  const gasto = gastoNaFicha(f);
+  const falta = [];
+  const n = (x, um, varios) => `${x} ${x === 1 ? um : varios}`;
+  if (orcamento.pontosAtributo > gasto.pontosAtributo) falta.push(n(orcamento.pontosAtributo - gasto.pontosAtributo, 'ponto de atributo', 'pontos de atributo'));
+  if (orcamento.graduacoes > gasto.graduacoes) falta.push(n(orcamento.graduacoes - gasto.graduacoes, 'graduação de perícia', 'graduações de perícia'));
+  if (orcamento.talentosTotais > gasto.talentos) falta.push(n(orcamento.talentosTotais - gasto.talentos, 'talento', 'talentos'));
+  return falta;
+}
+
 export function cartaoProgressao(f) {
   const forca = f.atributos.for || 0;
   const orcamento = orcamentoAte(f.nivel, forca);
@@ -37,7 +49,7 @@ export function cartaoProgressao(f) {
     <section class="cartao progressao">
       <div class="cartao__cabeca">
         <h3>Progressão</h3>
-        <span class="cartao__fonte">nível ${f.nivel} · patamar ${patamar(f)} · p.25</span>
+        <span class="cartao__fonte">nível ${f.nivel} · patamar ${patamar(f)} · página 25</span>
       </div>
       <div class="cartao__corpo">
         <div class="medidas">

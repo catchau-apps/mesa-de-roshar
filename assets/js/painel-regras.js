@@ -4,13 +4,17 @@
 
 import { jogoAtual } from './sistema.js';
 import { fichaAtual } from './estado.js';
-import { pacoteAtual, buscar, livrosDoPacote, realcar, instalarPacote, removerPacote, nomeDoLivro } from './pacote.js';
+import { pacoteAtual, buscar, livrosDoPacote, realcar, instalarPacote, removerPacote, nomeDoLivro, temMistborn } from './pacote.js';
 import { esc, recado, ligarAcoes, icone, confirmar } from './ui.js';
 
 let raiz;
 let consulta = '';
 let livro = '';
 let esperando;
+/* O jogo da aba começa no da ficha aberta; trocar aqui não mexe na ficha.
+   Se a ficha mudar de jogo, a aba acompanha de novo. */
+let jogo = '';
+let jogoDaFicha = '';
 
 const ATALHOS = [
   'Condições', 'Lesões', 'Descanso', 'Aumentando as Apostas', 'Ganhar Vantagem',
@@ -73,18 +77,25 @@ function semPacote() {
 
 function comPacote() {
   const pacote = pacoteAtual();
-  const livros = livrosDoPacote();
+  if (jogoAtual() !== jogoDaFicha) { jogoDaFicha = jogoAtual(); jogo = jogoDaFicha; }
+  if (!temMistborn()) jogo = 'stormlight';
+  const mistborn = jogo === 'mistborn';
+  const livros = livrosDoPacote(jogo);
   if (livro && !livros.includes(livro)) livro = '';   // trocou de jogo
   const paginas = pacote.paginas.filter((p) => livros.includes(p.livro)).length;
-  const mistborn = jogoAtual() === 'mistborn';
-  const resultados = consulta.trim().length >= 2 ? buscar(consulta, { livro }) : null;
+  const resultados = consulta.trim().length >= 2 ? buscar(consulta, { livro, jogo }) : null;
   return `
     <div class="painel__cabeca">
-      <div><h2>Regras</h2><p>${paginas} páginas ${mistborn ? (livros.length > 1 ? 'dos livros de Mistborn' : 'do livro de Mistborn') : 'dos livros de Stormlight'}. A busca segue o jogo da ficha aberta.</p></div>
-      <div class="painel__acoes">
-        <button class="btn btn--pequeno btn--perigo" data-acao="remover-pacote">Apagar os livros deste aparelho</button>
-      </div>
+      <div><h2>Regras</h2><p>Busque no texto dos livros: ${paginas} páginas de ${mistborn ? 'Mistborn' : 'Stormlight'}.</p></div>
     </div>
+
+    ${temMistborn() ? `
+    <div class="segmentado" role="group" aria-label="Regras de qual jogo">
+      <button type="button" data-acao="jogo" data-jogo="stormlight" aria-pressed="${!mistborn}">
+        <strong>Stormlight</strong><small>Roshar, Radiantes e esferas</small></button>
+      <button type="button" data-acao="jogo" data-jogo="mistborn" aria-pressed="${mistborn}">
+        <strong>Mistborn</strong><small>Alomancia, Feruquemia e brumas</small></button>
+    </div>` : ''}
 
     <section class="cartao">
       <div class="cartao__corpo">
@@ -97,7 +108,7 @@ function comPacote() {
         <div class="linha" style="margin-top:.75rem">
           <button type="button" class="etiqueta alternavel" data-acao="livro" data-livro=""
             aria-pressed="${livro === ''}">Todos</button>
-          ${livrosDoPacote().map((l) => `
+          ${livros.map((l) => `
             <button type="button" class="etiqueta alternavel" data-acao="livro" data-livro="${esc(l)}"
               aria-pressed="${livro === l}">${esc(nomeDoLivro(l))}</button>`).join('')}
         </div>
@@ -106,7 +117,12 @@ function comPacote() {
 
     <div style="margin-top:1rem" aria-live="polite">
       ${resultados ? listaResultados(resultados) : atalhos()}
-    </div>`;
+    </div>
+
+    <p class="regras__rodape">
+      Os livros ficam guardados só neste aparelho.
+      <button type="button" class="link link--perigo" data-acao="remover-pacote">Apagar os livros deste aparelho</button>
+    </p>`;
 }
 
 const atalhos = () => `
@@ -114,7 +130,7 @@ const atalhos = () => `
     <div class="cartao__cabeca"><h3>Atalhos</h3></div>
     <div class="cartao__corpo">
       <div class="linha">
-        ${(jogoAtual() === 'mistborn' ? ATALHOS_MISTBORN : ATALHOS).map((a) => `<button type="button" class="etiqueta alternavel"
+        ${(jogo === 'mistborn' ? ATALHOS_MISTBORN : ATALHOS).map((a) => `<button type="button" class="etiqueta alternavel"
           data-acao="atalho" data-termo="${esc(a)}">${esc(a)}</button>`).join('')}
       </div>
     </div>
@@ -125,7 +141,7 @@ function listaResultados(resultados) {
     return `<div class="vazio"><strong>Nada encontrado</strong><p>Tente outro termo ou tire o filtro de livro.</p></div>`;
   }
   return `
-    <p class="campo__dica" style="margin:0 0 .6rem">${resultados.length} página(s)</p>
+    <p class="campo__dica" style="margin:0 0 .6rem">${resultados.length} ${resultados.length === 1 ? 'página encontrada' : 'páginas encontradas'}</p>
     ${resultados.map((r, i) => `
       <article class="achado">
         <div class="achado__cabeca">
@@ -143,6 +159,8 @@ function ligar() {
     escolher() { raiz.querySelector('[data-arquivo]')?.click(); },
 
     livro(alvo) { livro = alvo.dataset.livro; desenharRegras(); },
+
+    jogo(alvo) { jogo = alvo.dataset.jogo; livro = ''; desenharRegras(); },
 
     atalho(alvo) {
       consulta = alvo.dataset.termo;

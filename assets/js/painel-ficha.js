@@ -19,7 +19,7 @@ import {
 import { fichaAtual, salvar, descansoLongo } from './estado.js';
 import { rolarExpressao, sinal } from './dados.js';
 import { esc, recado, tremer, ligarAcoes, ligarEntradas, redesenharPreservandoFoco } from './ui.js';
-import { cartaoProgressao, subirDeNivel } from './assistente.js';
+import { cartaoProgressao, subirDeNivel, pendenciasProgressao } from './assistente.js';
 import { baixarFolhaPDF } from './folha.js';
 import { abrirCatalogoDeTalentos, abrirDescricaoDaPericia,
          abrirDescricaoDoTalento, fichaDoTalento,
@@ -74,21 +74,65 @@ const fichaEmBranco = (f) => !f.trilhas && !f.talentos.length
   && Object.values(f.atributos).every((v) => !v);
 
 /* ---------------------------------------------------------------- desenho */
+/* As partes da ficha, na ordem da folha. A barra fixa leva até cada uma. */
+const SECOES = [
+  ['quem', 'Quem é'], ['atributos', 'Atributos'], ['pericias', 'Perícias'],
+  ['condicoes', 'Condições'], ['poderes', 'Poderes'], ['talentos', 'Armas e talentos'],
+  ['evolucao', 'Evolução'], ['verso', 'Verso'],
+];
+
+/** Vida, foco e investidura sempre à vista, com − e +. */
+function pilulasDeRecurso(f) {
+  const temInvestidura = f.jogo === 'mistborn' ? investiduraMaximaDe(f) > 0 : f.radiante;
+  const pilula = (chave, nome, curto, atual, maximo, cor) => `
+    <div class="pilula" style="--c:var(${cor})">
+      <span class="pilula__valor"><span class="pilula__nome"><span class="so-pc">${nome}</span><span class="so-cel">${curto}</span></span>
+        <b class="num">${atual}<small data-saida-max="${chave}">/${maximo}</small></b></span>
+      <button type="button" data-acao="vital" data-vital="${chave}" data-delta="-1" aria-label="Diminuir ${nome.toLowerCase()}">−</button>
+      <button type="button" data-acao="vital" data-vital="${chave}" data-delta="1" aria-label="Aumentar ${nome.toLowerCase()}">+</button>
+    </div>`;
+  return `
+    <div class="pilulas">
+      ${pilula('vida', 'Vida', 'Vida', f.vida, vidaMaxima(f), '--granada')}
+      ${pilula('foco', 'Foco', 'Foco', f.foco, focoMaximo(f), '--luz')}
+      ${temInvestidura ? pilula('investidura', 'Investidura', 'Invest.', f.investidura || 0, investiduraMaximaDe(f), '--ambar') : ''}
+    </div>`;
+}
+
+const secao = (id, conteudo) => conteudo.trim()
+  ? `<div class="secao-ficha" id="sec-${id}" data-secao="${id}">${conteudo}</div>` : '';
+
+/* ---------------------------------------------------------------- desenho */
 export function desenharFicha() {
   const f = fichaAtual();
   if (!f) return;
+  const jogo = f.jogo === 'mistborn' ? 'Mistborn' : 'Stormlight';
+  const poderes = f.jogo === 'mistborn' ? artesMetalicas(f) : acoesDeRadiante(f);
+  const falta = pendenciasProgressao(f);
+  const partes = SECOES.filter(([id]) => id !== 'poderes' || poderes.trim());
 
   redesenharPreservandoFoco(raiz, `
-    <div class="painel__cabeca">
+    <div class="painel__cabeca ficha-topo">
       <div>
-        <h2>Ficha de personagem</h2>
-        <p data-saida="cabecalho">Nível ${f.nivel} · patamar ${patamar(f)}${f.trilhas ? ' · ' + esc(f.trilhas) : ''}</p>
+        <h2><span data-saida="nome">${esc(f.nome || 'Personagem sem nome')}</span> <span class="selo-jogo">${jogo}</span></h2>
+        <p data-saida="cabecalho">Nível ${f.nivel} · patamar ${patamar(f)}${f.trilhas ? ' · ' + esc(f.trilhas) : ''}${f.ancestralidade ? ' · ' + esc(f.ancestralidade) : ''}</p>
       </div>
       <div class="painel__acoes">
         <button class="btn btn--pequeno" data-acao="recuperar">Recuperar (${dadoRecuperacao(f.atributos.von || 0)})</button>
         <button class="btn btn--pequeno" data-acao="descanso">Descanso longo</button>
-        <button class="btn btn--pequeno" data-acao="baixar-pdf-ficha">Baixar PDF</button>
+        <button class="btn btn--pequeno btn--fantasma" data-acao="baixar-pdf-ficha">Baixar PDF</button>
       </div>
+    </div>
+
+    <div class="ficha-fixa">
+      <div class="ficha-fixa__linha">
+        <strong class="ficha-fixa__nome" data-saida="nome-curto">${esc(f.nome || 'Personagem')}</strong>
+        ${pilulasDeRecurso(f)}
+      </div>
+      <nav class="ficha-fixa__secoes" aria-label="Partes da ficha">
+        ${partes.map(([id, nome]) => `<button type="button" data-acao="ir-secao" data-alvo="${id}">${nome}${
+          id === 'evolucao' && falta.length ? '<span class="ponto-aviso" title="tem o que distribuir"></span>' : ''}</button>`).join('')}
+      </nav>
     </div>
 
     ${fichaEmBranco(f) ? `
@@ -101,19 +145,35 @@ export function desenharFicha() {
       </section>` : ''}
 
     <div class="folha">
-      ${cabecalho(f)}
-      ${faixaAtributos(f)}
-      ${recursos(f)}
-      ${cartaoProgressao(f)}
-      ${pericias(f)}
-      ${derivados(f)}
-      ${condicoesEEspecialidades(f)}
-      ${f.jogo === 'mistborn' ? artesMetalicas(f) : acoesDeRadiante(f)}
-      ${armasETalentos(f)}
-
-      <p class="folha__verso">verso</p>
-      ${verso(f)}
+      ${secao('quem', cabecalho(f))}
+      ${secao('atributos', faixaAtributos(f) + recursos(f))}
+      ${secao('pericias', pericias(f) + derivados(f))}
+      ${secao('condicoes', condicoesEEspecialidades(f))}
+      ${secao('poderes', poderes)}
+      ${secao('talentos', armasETalentos(f))}
+      ${secao('evolucao', (falta.length ? `<p class="aviso-evolucao">Falta escolher: ${falta.join(', ')}.</p>` : '') + cartaoProgressao(f))}
+      <div class="secao-ficha" id="sec-verso" data-secao="verso">
+        <p class="folha__verso">verso</p>
+        ${verso(f)}
+      </div>
     </div>`);
+  vigiarSecoes();
+}
+
+/* Acende na barra a parte que está na tela. */
+let vigia;
+function vigiarSecoes() {
+  vigia?.disconnect();
+  const botoes = [...raiz.querySelectorAll('[data-acao="ir-secao"]')];
+  vigia = new IntersectionObserver((entradas) => {
+    for (const e of entradas) {
+      if (!e.isIntersecting) continue;
+      botoes.forEach((b) => b.setAttribute('aria-current', String(b.dataset.alvo === e.target.dataset.secao)));
+      const ativo = raiz.querySelector('[data-acao="ir-secao"][aria-current="true"]');
+      if (ativo) ativo.parentElement.scrollTo({ left: ativo.offsetLeft - 24, behavior: 'smooth' });
+    }
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  raiz.querySelectorAll('[data-secao]').forEach((el) => vigia.observe(el));
 }
 
 function cabecalho(f) {
@@ -739,7 +799,13 @@ function atualizarSaidas(f) {
   escreve('investiduraMaximo', investiduraMaximaDe(f));
   escreve('deflexao', f.deflexao || 0);
   escreve('cabecalho',
-    `Nível ${f.nivel} · patamar ${patamar(f)}${f.trilhas ? ' · ' + f.trilhas : ''}`);
+    `Nível ${f.nivel} · patamar ${patamar(f)}${f.trilhas ? ' · ' + f.trilhas : ''}${f.ancestralidade ? ' · ' + f.ancestralidade : ''}`);
+  escreve('nome', f.nome || 'Personagem sem nome');
+  escreve('nome-curto', f.nome || 'Personagem');
+  // os máximos também aparecem nas pílulas da barra fixa
+  raiz.querySelectorAll('.pilula [data-saida-max]').forEach((el) => {
+    el.textContent = '/' + ({ vida: vidaMaxima, foco: focoMaximo, investidura: investiduraMaximaDe }[el.dataset.saidaMax])(f);
+  });
 
   // O painel de progressão muda inteiro com o nível, e não tem campo de texto
   // dentro — dá para trocá-lo sem atrapalhar quem está digitando.
@@ -757,6 +823,10 @@ function ligar() {
       try { await baixarFolhaPDF(fichaAtual()); recado('PDF baixado'); }
       catch (e) { console.error(e); recado('Não consegui gerar o PDF. Tente de novo.'); }
       finally { alvo.disabled = false; alvo.textContent = 'Baixar PDF'; }
+    },
+
+    'ir-secao'(alvo) {
+      raiz.querySelector(`#sec-${alvo.dataset.alvo}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     },
 
     vital(alvo) {

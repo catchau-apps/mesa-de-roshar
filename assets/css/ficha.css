@@ -268,3 +268,59 @@ button.pericia__mod:hover{ background:var(--luz); border-color:var(--luz); color
   .combatente__icone{ width:38px; height:38px }
   .pericia{ padding-block:.4rem }
 }
+
+/* ---------- barra fixa da ficha: recursos à vista e atalhos para as partes ---------- */
+.selo-jogo{
+  display:inline-block; margin-left:.35rem; padding:.1rem .55rem; border-radius:99px; vertical-align:middle;
+  font-family:var(--f-texto); font-size:.72rem; font-weight:700; letter-spacing:.02em;
+  background:var(--ambar-fundo); color:var(--ambar);
+}
+.ficha-fixa{
+  position:sticky; top:62px; z-index:20; margin:0 calc(-1 * clamp(1rem,4vw,2rem)) 1rem;
+  padding:0 clamp(1rem,4vw,2rem);
+  background:color-mix(in srgb, var(--papel) 92%, transparent); backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--borda);
+}
+.ficha-fixa__linha{ display:flex; align-items:center; gap:1rem; padding:.5rem 0 .35rem }
+.ficha-fixa__nome{ font-family:var(--f-titulo); font-size:1.05rem; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.pilulas{ display:flex; gap:.5rem; margin-left:auto }
+.pilula{
+  display:flex; align-items:center; gap:.3rem; padding:.2rem .25rem .2rem .7rem;
+  border:1px solid var(--borda-forte); border-radius:99px; background:var(--superficie);
+}
+.pilula__valor{ display:flex; align-items:baseline; gap:.4rem; margin-right:.15rem }
+.pilula__nome{ font-size:.8rem; color:var(--tinta-3) }
+.pilula b{ font-size:1.05rem; color:var(--c) }
+.pilula b small{ font-size:.78rem; color:var(--tinta-3); font-weight:500 }
+.pilula button{
+  width:32px; height:32px; border-radius:50%; border:1px solid var(--borda); background:var(--superficie-2);
+  color:var(--tinta); font-size:1.05rem; line-height:1; cursor:pointer; flex:none;
+}
+.pilula button:hover{ border-color:var(--c); color:var(--c) }
+.so-cel{ display:none }
+.ficha-fixa__secoes{ display:flex; gap:.1rem; overflow-x:auto; scrollbar-width:none; margin:0 -.4rem }
+.ficha-fixa__secoes::-webkit-scrollbar{ display:none }
+.ficha-fixa__secoes button{
+  flex:none; display:flex; align-items:center; gap:.3rem; min-height:40px; padding:.4rem .7rem;
+  border:0; border-bottom:2px solid transparent; background:none; color:var(--tinta-2);
+  font:inherit; font-size:.86rem; cursor:pointer; white-space:nowrap;
+}
+.ficha-fixa__secoes button:hover{ color:var(--tinta) }
+.ficha-fixa__secoes button[aria-current="true"]{ color:var(--luz); border-bottom-color:var(--luz); font-weight:600 }
+.ponto-aviso{ width:8px; height:8px; border-radius:50%; background:var(--ambar); flex:none }
+.secao-ficha{ scroll-margin-top:170px }
+.aviso-evolucao{
+  margin:0 0 .6rem; padding:.6rem .8rem; border-left:3px solid var(--ambar); border-radius:6px;
+  background:var(--ambar-fundo); color:var(--tinta); font-size:.88rem;
+}
+@media (max-width: 719px){
+  .ficha-fixa__nome{ display:none }
+  .ficha-fixa__linha{ padding-top:.45rem }
+  .pilulas{ width:100%; margin:0; gap:.35rem }
+  .pilula{ flex:1 1 0; min-width:0; padding:.2rem .2rem .2rem .5rem; border-radius:12px; gap:.15rem }
+  .pilula__valor{ flex-direction:column; gap:0; line-height:1.05; margin-right:auto; min-width:0 }
+  .pilula__nome{ font-size:.62rem; text-transform:uppercase; letter-spacing:.05em }
+  .pilula b{ font-size:.95rem }
+  .so-pc{ display:none } .so-cel{ display:inline }
+  .secao-ficha{ scroll-margin-top:150px }
+}

@@ -71,13 +71,20 @@ export function pacoteAtual() {
 
 /* Que livros a busca olha em cada jogo. */
 const ehDeMistborn = (livro) => /mistborn/i.test(livro);
-const livroDoJogo = (livro) => (jogoAtual() === 'mistborn') === ehDeMistborn(livro);
+/* Aventuras prontas (Primeiros Passos, Ponte Nove) não são regra: ficam fora
+   da busca, da aba Regras e dos trechos que vão para o Mestre. */
+const ehAventura = (livro) => /primeiros passos|ponte nove/i.test(livro);
+const livroDoJogo = (livro, jogo = jogoAtual()) =>
+  !ehAventura(livro) && (jogo === 'mistborn') === ehDeMistborn(livro);
 
 /* Nome de arquivo que o grupo subiu vira nome legível. O livro antigo de
    Mistborn é de outro sistema de regras: fica no jogo Mistborn, avisado. */
 const NOMES_DOS_LIVROS = {
   'vdoc.pub_mistborn-adventure-': 'Mistborn antigo (outro sistema, em inglês)',
   Player_Quick_Reference: 'Referência rápida',
+  Regras: 'Guia de Regras',
+  Mundo: 'Guia do Mundo de Roshar',
+  'Visão Geral MJ': 'Resumo para o mestre',
   Mistborn: 'Guia de Regras de Mistborn',
 };
 export const nomeDoLivro = (livro) => NOMES_DOS_LIVROS[livro] || livro;
@@ -194,7 +201,7 @@ export async function prepararPacoteDaMesa() {
  * decrescente — um bloco de estatísticas que repete o termo não pode vencer
  * a página que define a regra. Título de seção batendo vale mais ainda.
  */
-export function buscar(consulta, { livro = '', limite = 40 } = {}) {
+export function buscar(consulta, { livro = '', limite = 40, jogo = jogoAtual() } = {}) {
   if (!PACOTE) return [];
   const alvo = normalizar(consulta).trim();
   if (alvo.length < 2) return [];
@@ -202,9 +209,9 @@ export function buscar(consulta, { livro = '', limite = 40 } = {}) {
   const achados = [];
 
   // "Regras" é o livro de regras do jogo da ficha
-  const alvoLivro = livro === 'Regras' && jogoAtual() === 'mistborn' ? 'Mistborn' : livro;
+  const alvoLivro = livro === 'Regras' && jogo === 'mistborn' ? 'Mistborn' : livro;
   for (const pagina of PACOTE.paginas) {
-    if (alvoLivro ? pagina.livro !== alvoLivro : !livroDoJogo(pagina.livro)) continue;
+    if (alvoLivro ? pagina.livro !== alvoLivro : !livroDoJogo(pagina.livro, jogo)) continue;
 
     let pontos = 0;
     let temTodos = true;
@@ -241,8 +248,11 @@ export function buscar(consulta, { livro = '', limite = 40 } = {}) {
   });
 }
 
-export const livrosDoPacote = () =>
-  PACOTE ? [...new Set(PACOTE.paginas.map((p) => p.livro))].filter(livroDoJogo) : [];
+export const livrosDoPacote = (jogo = jogoAtual()) =>
+  PACOTE ? [...new Set(PACOTE.paginas.map((p) => p.livro))].filter((l) => livroDoJogo(l, jogo)) : [];
+
+/** O pacote tem os livros de Mistborn? */
+export const temMistborn = () => !!PACOTE?.paginas.some((p) => ehDeMistborn(p.livro));
 
 /** Realce sem acento: "persuasao" acha "Persuasão". */
 const CLASSES = { a: '[aáàâã]', e: '[eéê]', i: '[ií]', o: '[oóôõ]', u: '[uú]', c: '[cç]' };

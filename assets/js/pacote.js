@@ -70,7 +70,17 @@ export function pacoteAtual() {
 }
 
 /* Que livros a busca olha em cada jogo. */
-const livroDoJogo = (livro) => (jogoAtual() === 'mistborn' ? livro === 'Mistborn' : livro !== 'Mistborn');
+const ehDeMistborn = (livro) => /mistborn/i.test(livro);
+const livroDoJogo = (livro) => (jogoAtual() === 'mistborn') === ehDeMistborn(livro);
+
+/* Nome de arquivo que o grupo subiu vira nome legível. O livro antigo de
+   Mistborn é de outro sistema de regras: fica no jogo Mistborn, avisado. */
+const NOMES_DOS_LIVROS = {
+  'vdoc.pub_mistborn-adventure-': 'Mistborn antigo (outro sistema, em inglês)',
+  Player_Quick_Reference: 'Referência rápida',
+  Mistborn: 'Guia de Regras de Mistborn',
+};
+export const nomeDoLivro = (livro) => NOMES_DOS_LIVROS[livro] || livro;
 
 export function validarPacote(dados) {
   if (!dados || typeof dados !== 'object') throw new Error('Arquivo vazio ou ilegível.');

@@ -53,19 +53,19 @@ export const ORDENS = {
 /* Trilhas de Nascido do Metal: talento-chave e perícia de graça. Elas se
    excluem: um personagem só tem uma. O talento-chave vale em qualquer nível. */
 export const TRILHAS_METAL = [
-  { nome: 'Brumoso',          talentoChave: 'Estalo Brumoso',          periciaInicial: 'Alomancia',
+  { nome: 'Brumoso', era: 'ambas',          talentoChave: 'Estalo Brumoso',          periciaInicial: 'Alomancia',
     tema: 'Queima um único metal e domina esse poder como ninguém.',
     investidura: true, arte: 'Alomancia', poderes: 'um' },
-  { nome: 'Nascido da Bruma', talentoChave: 'Estalo Nascido da Bruma', periciaInicial: '',
+  { nome: 'Nascido da Bruma', era: 1, talentoChave: 'Estalo Nascido da Bruma', periciaInicial: '',
     tema: 'Queima todos os metais: raro, temido e muito versátil.',
     investidura: true, arte: 'Alomancia', poderes: 'todos' },
-  { nome: 'Feruquemista',     talentoChave: 'Herança Feruquemista',    periciaInicial: '',
+  { nome: 'Feruquemista', era: 1,     talentoChave: 'Herança Feruquemista',    periciaInicial: '',
     tema: 'Guarda atributos em mentes de metal e usa depois: todos os metais.',
     investidura: false, arte: 'Feruquemia', poderes: 'todos' },
-  { nome: 'Ferumoso',         talentoChave: 'Herança Ferumosa',        periciaInicial: 'Feruquemia',
+  { nome: 'Ferumoso', era: 2,         talentoChave: 'Herança Ferumosa',        periciaInicial: 'Feruquemia',
     tema: 'Guarda um único atributo numa mente de metal.',
     investidura: false, arte: 'Feruquemia', poderes: 'um' },
-  { nome: 'Duplonato',        talentoChave: 'Herança Duplonato',       periciaInicial: 'Disciplina',
+  { nome: 'Duplonato', era: 2,        talentoChave: 'Herança Duplonato',       periciaInicial: 'Disciplina',
     tema: 'Um poder de Alomancia e um de Feruquemia, que se reforçam.',
     investidura: true, arte: 'ambas', poderes: 'um de cada' },
 ];
@@ -85,13 +85,23 @@ export const METAIS = [
   { metal: 'Cromo',       era: '2',       brumoso: 'Sugador' },
   { metal: 'Nicrosil',    era: '2',       brumoso: 'Nicrostouro' },
   { metal: 'Alumínio',    era: '1 tardia', brumoso: 'Mosquito de Alumínio' },
-  { metal: 'Duralumínio', era: 'ambas',   brumoso: 'Mosquito de Duralumínio' },
+  { metal: 'Duralumínio', era: '1 tardia',   brumoso: 'Mosquito de Duralumínio' },
   { metal: 'Cádmio',      era: '2',       brumoso: 'Pulsador' },
   { metal: 'Curvaliga',   era: '2',       brumoso: 'Deslizador' },
-  { metal: 'Ouro',        era: '1 tardia', brumoso: 'Adivinho' },
+  { metal: 'Ouro',        era: 'ambas',   brumoso: 'Adivinho' },
   { metal: 'Electrum',    era: '1 tardia', brumoso: 'Oráculo' },
-  { metal: 'Atium',       era: 'ambas',   brumoso: '' },
+  { metal: 'Atium',       era: '1',       brumoso: 'Vidente' },
 ];
+
+/* Metal puro e liga correspondente (tabela da p.168): o Nascido da Bruma
+   treina primeiro um desses pares; o Feruquemista constrói as duas mentes. */
+export const PARES_DE_METAL = [
+  ['Ferro', 'Aço'], ['Estanho', 'Peltre'], ['Zinco', 'Latão'], ['Cobre', 'Bronze'],
+  ['Cromo', 'Nicrosil'], ['Alumínio', 'Duralumínio'], ['Cádmio', 'Curvaliga'], ['Ouro', 'Electrum'],
+];
+
+/** Se a trilha de Nascido do Metal existe na era (cap.5, p.127). */
+export const trilhaNaEra = (t, era) => !t || t.era === 'ambas' || Number(t.era) === Number(era || 1);
 
 /** Os metais que existem na era da ficha. */
 export const metaisDaEra = (era) =>

@@ -14,7 +14,7 @@ import {
   EFEITOS_DE_TALENTO, efeitosDosTalentos, rolarMarcos,
   vidaMaxima, focoMaximo, defesaFisica, defesaCognitiva, defesaEspiritual,
   movimento, dadoRecuperacao, sentidos, levantamento, modificador, investiduraMaximaDe,
-  usarJogo, jogoAtual, JOGOS, TRILHAS_METAL, ORDENS_RADIANTES, metaisDaEra,
+  usarJogo, jogoAtual, JOGOS, TRILHAS_METAL, ORDENS_RADIANTES, metaisDaEra, PARES_DE_METAL, trilhaNaEra,
 } from './sistema.js';
 import { ST, salvar, fichaNova, adicionarFicha } from './estado.js';
 import { pacoteAtual, normalizar } from './pacote.js';
@@ -47,7 +47,7 @@ export const temRascunho = () => !!ST.rascunho;
 
 function rascunhoNovo() {
   return {
-    jogo: jogoAtual(), era: 1, poderes: [],      // Mistborn: era e poderes escolhidos na trilha
+    jogo: jogoAtual(), era: 1, poderes: [], par: '',      // Mistborn: era e poderes escolhidos na trilha
     nome: '', jogador: '', ancestralidade: '', culturas: [], trilha: '',
     atributos: { for: 0, vel: 0, int: 0, von: 0, con: 0, pre: 0 },
     pericias: {}, especialidadesExtras: [], talentos: [],
@@ -66,6 +66,7 @@ function migrar(r) {
   if (!Array.isArray(novo.armas)) novo.armas = [];
   if (!Array.isArray(novo.especialidadesExtras)) novo.especialidadesExtras = [];
   if (!Array.isArray(novo.poderes)) novo.poderes = [];
+  novo.par ??= '';
   novo.jogo ||= 'stormlight';
   return novo;
 }
@@ -140,6 +141,19 @@ function talentosDaAncestralidade() {
   return [];
 }
 const escolheBonus = () => !mistborn() || rascunho.ancestralidade === 'Humano';
+
+/* Nascido da Bruma e Feruquemista ganham todos os poderes, mas treinam
+   primeiro um par: metal puro e liga (p.141 e p.146). O Feruquemista
+   também pode escolher só o atium. */
+function paresDaEra() {
+  const t = trilhaDeMetal();
+  if (!t || t.poderes !== 'todos') return [];
+  const existe = metaisDaEra(rascunho.era).map((m) => m.metal);
+  const pares = PARES_DE_METAL.filter((par) => par.every((m) => existe.includes(m))).map((par) => par.join(' e '));
+  if (t.arte === 'Feruquemia' && existe.includes('Atium')) pares.push('Atium');
+  return pares;
+}
+const metaisDoPar = () => (rascunho.par || '').split(' e ').filter(Boolean);
 
 /** Quais poderes a trilha de Nascido do Metal pede para escolher. */
 function poderesParaEscolher() {
@@ -243,12 +257,23 @@ function poderesNaFicha(f) {
     : rascunho.poderes.filter((x) => x.metal);
   const treinou = (arte) => (rascunho.conjunto === 'Fugitivo' && arte === 'Alomancia')
     || (rascunho.conjunto === 'Guardador' && arte === 'Feruquemia');
+  // o objetivo de treino cobre o poder escolhido, ou o par nas trilhas de todos os poderes
+  const doObjetivo = (x) => (t.poderes === 'todos' ? metaisDoPar().includes(x.metal) : true);
+  const atium = (x) => x.arte === 'Alomancia' && x.metal === 'Atium';   // não tem versão nascente (p.177)
   f.poderes = escolhidos.map((x) => ({
     arte: x.arte, metal: x.metal,
-    completo: (x.arte === 'Alomancia' && x.metal === 'Atium') || treinou(x.arte),
+    completo: atium(x) || (treinou(x.arte) && doObjetivo(x)),
   }));
-  if (rascunho.conjunto === 'Guardador' && t.poderes !== 'todos') {
-    f.mentes = f.poderes.filter((x) => x.arte === 'Feruquemia').map((x) => ({ metal: x.metal, cargas: 0 }));
+  if (rascunho.conjunto === 'Guardador') {
+    f.mentes = f.poderes.filter((x) => x.arte === 'Feruquemia' && doObjetivo(x)).map((x) => ({ metal: x.metal, cargas: 0 }));
+  }
+  // o objetivo de Nascido do Metal que ainda falta vai para a lista de objetivos
+  const pendentes = f.poderes.filter((x) => !x.completo && doObjetivo(x));
+  for (const arte of ['Alomancia', 'Feruquemia']) {
+    const metais = pendentes.filter((x) => x.arte === arte).map((x) => x.metal);
+    if (!metais.length) continue;
+    const nome = arte === 'Alomancia' ? 'Treinar seu poder' : 'Construir sua mente de metal';
+    f.objetivos.push({ texto: `${nome}: ${arte} de ${metais.join(' e ')}`, progresso: 0 });
   }
   f.investidura = f.investiduraMaxima = investiduraMaximaDe(f);
 }
@@ -352,7 +377,8 @@ const PASSOS = [
     falta: () => {
       if (!rascunho.trilha) return ['escolher a trilha'];
       const faltam = poderesParaEscolher().filter((arte) => !rascunho.poderes.some((x) => x.arte === arte && x.metal));
-      return faltam.map((arte) => `escolher o poder de ${arte}`);
+      if (paresDaEra().length && !paresDaEra().includes(rascunho.par)) faltam.push('o primeiro par de metais');
+      return faltam.map((arte) => (arte.startsWith('o ') ? `escolher ${arte}` : `escolher o poder de ${arte}`));
     } },
   { titulo: 'Atributos', desenhar: pAtributos,
     falta: () => (pontosSobrando() ? [`distribuir ${pontosSobrando()} ponto${pontosSobrando() > 1 ? 's' : ''}`] : []) },
@@ -598,17 +624,25 @@ function trilhasDeMetal() {
         const chave = talentoPorNome(x.talentoChave);
         return `
           <button type="button" class="escolha" data-acao="trilha" data-valor="${esc(x.nome)}"
-            aria-pressed="${rascunho.trilha === x.nome}" ${kandra ? 'disabled' : ''}>
+            aria-pressed="${rascunho.trilha === x.nome}" ${kandra || !trilhaNaEra(x, rascunho.era) ? 'disabled' : ''}>
             <span class="escolha__titulo">${esc(x.nome)}
               <span class="escolha__fonte">${esc(ORDENS_RADIANTES[x.nome].join(' e '))}</span></span>
             <span class="escolha__texto">${esc(x.tema)}</span>
-            <span class="escolha__meta">${x.periciaInicial ? `Perícia grátis: ${esc(x.periciaInicial)}` : 'Sem perícia grátis'} · ${x.investidura ? 'Tem Investidura' : 'Sem Investidura: usa mentes de metal'}</span>
+            <span class="escolha__meta">${trilhaNaEra(x, rascunho.era) ? '' : `<strong>Só na era ${x.era}</strong> · `}${x.periciaInicial ? `Perícia grátis: ${esc(x.periciaInicial)}` : 'Sem perícia grátis'} · ${x.investidura ? 'Tem Investidura' : 'Sem Investidura: usa mentes de metal'}</span>
             <span class="escolha__texto"><strong>${esc(x.talentoChave)}</strong>${chave?.resumo ? ` — ${esc(chave.resumo.slice(0, 220))}${chave.resumo.length > 220 ? '…' : ''}` : ''}</span>
           </button>`;
       }).join('')}
     </div>
     ${t ? (t.poderes === 'todos'
-      ? `<p class="criacao__ok">${esc(t.nome)}: você ganha todos os poderes de ${esc(t.arte)} da era ${rascunho.era}, todos nascentes${t.arte === 'Alomancia' ? ' (o Atium já vem completo)' : ''}.</p>`
+      ? `<p class="criacao__ok">${esc(t.nome)}: você ganha todos os poderes de ${esc(t.arte)} da era ${rascunho.era}, todos nascentes${t.arte === 'Alomancia' && Number(rascunho.era) === 1 ? ' (o Atium já vem completo)' : ''}.
+          Escolha o primeiro par para treinar: ao cumprir o objetivo, ${t.arte === 'Alomancia' ? 'os dois ficam completos' : 'você ganha as duas mentes de metal e os poderes ficam completos'}.</p>
+         <label class="campo" style="margin-top:.6rem">
+           <span class="campo__rotulo">Primeiro par de metais</span>
+           <select data-par aria-label="Primeiro par de metais">
+             <option value="">Escolha o par</option>
+             ${paresDaEra().map((par) => `<option ${par === rascunho.par ? 'selected' : ''}>${esc(par)}</option>`).join('')}
+           </select>
+         </label>`
       : poderesParaEscolher().map(escolha).join('')) : ''}`;
 }
 
@@ -1017,6 +1051,11 @@ function ligar() {
       const validos = metaisDaEra(rascunho.era).map((m) => m.metal);
       rascunho.poderes = rascunho.poderes.filter((x) => validos.includes(x.metal));
       rascunho.armas = armasDaEra(rascunho.armas);
+      if (!paresDaEra().includes(rascunho.par)) rascunho.par = '';
+      if (trilhaDeMetal() && !trilhaNaEra(trilhaDeMetal(), rascunho.era)) {
+        recado(`${rascunho.trilha} não existe na era ${rascunho.era}: escolha outra trilha`);
+        rascunho.trilha = ''; rascunho.poderes = []; rascunho.pericias = {}; rascunho.par = '';
+      }
       desenhar();
     },
 
@@ -1071,7 +1110,7 @@ function ligar() {
         rascunho.talentos = [];
         if (tinha) recado('Trilha trocada: refaça as perícias e o talento bônus');
       }
-      if (rascunho.trilha !== nova.nome) rascunho.poderes = [];
+      if (rascunho.trilha !== nova.nome) { rascunho.poderes = []; rascunho.par = ''; }
       rascunho.trilha = nova.nome;
       if (PERICIAS.some((p) => p.nome === nova.periciaInicial)) {
         rascunho.pericias[nova.periciaInicial] = Math.max(1, rascunho.pericias[nova.periciaInicial] || 0);
@@ -1179,6 +1218,7 @@ function ligar() {
     },
   });
   corpo.addEventListener('change', (ev) => {
+    if (ev.target.matches('[data-par]')) { rascunho.par = ev.target.value; desenhar(); return; }
     const sel = ev.target.closest('[data-poder]');
     if (!sel) return;
     const arte = sel.dataset.poder;

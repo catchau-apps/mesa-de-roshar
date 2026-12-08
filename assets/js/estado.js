@@ -135,6 +135,7 @@ export function fichaAtual() {
   if (f.jogo === 'mistborn') {
     const trilha = trilhaMetalDe(f);
     if (trilha) { f.ordem = trilha.nome; f.radiante = true; }
+    else if (f.ordem) { f.ordem = ''; f.radiante = false; }   // o talento-chave saiu da ficha
     f.investiduraMaxima = investiduraMaximaDe(f);
   }
   return f;

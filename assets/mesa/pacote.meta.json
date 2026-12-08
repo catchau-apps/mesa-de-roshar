@@ -1,9 +1,9 @@
 {
   "formato": "mesa-roshar/cifrado",
   "versao": 1,
-  "id": "501c09740a3c573b",
+  "id": "e765ee16dcb30a76",
   "iteracoes": 600000,
-  "sal": "nzGjawK5qzea4/LhTMWS1g==",
-  "iv": "Y256HsyZpl4wlS0f",
-  "bytes": 2096052
+  "sal": "XTNoWX6FjnXHs8GeQ78mwg==",
+  "iv": "pcWXwDbo0w9ivxdt",
+  "bytes": 1963562
 }

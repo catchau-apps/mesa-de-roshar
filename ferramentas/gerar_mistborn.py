@@ -30,6 +30,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 DESLOCAMENTO = -4          # página do livro = página do PDF − 4
 LIVRO = "Mistborn"
+CORTE = "§"               # marca interna: aqui termina o texto de um talento
 MARCA = re.compile(r"<!-- p\. (\d+) -->")
 
 TRILHAS_HEROICAS = ["Agente", "Caçador", "Emissário", "Erudito", "Guerreiro", "Líder"]
@@ -65,6 +66,8 @@ def ler_paginas(pasta: str) -> list[tuple[int, list[str]]]:
         partes = MARCA.split(texto)
         for i in range(1, len(partes), 2):
             paginas.append((int(partes[i]), [consertar(l) for l in partes[i + 1].strip("\n").splitlines()]))
+        if len(partes) > 1:
+            paginas[-1][1].append(CORTE)      # nenhum texto atravessa o fim do capítulo
     paginas.sort(key=lambda p: p[0])
     return paginas
 
@@ -75,7 +78,17 @@ LIXO = re.compile(
 
 
 def linha_util(l: str) -> bool:
-    return bool(l.strip()) and not LIXO.match(l.strip())
+    return bool(l.strip()) and l != CORTE and not LIXO.match(l.strip())
+
+
+# Título de seção em CAIXA ALTA (páginas escaneadas): não é texto, mas marca
+# onde acaba o talento anterior ("QUEIMAR OURO", "USANDO ALOMANCIA DE OURO").
+RODAPE = re.compile(r"^(\s*Cap[íi]tulo \d+:.*|CAP[ÍI]TULO \d+:.*|\d{1,3}|ABAIXO:.*|NA PÁGINA OPOSTA:.*|_\(página.*)$")
+
+
+def eh_secao(l: str) -> bool:
+    s = l.strip()
+    return bool(s) and bool(LIXO.match(s)) and not RODAPE.match(s) and sum(c.isalpha() for c in s) >= 5
 
 
 # ------------------------------------------------------------------ texto corrido
@@ -99,12 +112,17 @@ def corrido(linhas: list[str]) -> str:
 PEQUENAS = {"de", "da", "do", "das", "dos", "e", "o", "a", "em", "no", "na", "com", "por", "para", "os", "as"}
 
 
+NOMES_CERTOS = {"AUGE Físrco": "Auge Físico", "Auge Físrco": "Auge Físico"}
+
+
 def titulo(n: str) -> str:
     """Nome em CAIXA ALTA (páginas escaneadas) → Caixa de Título."""
-    if n.upper() != n:
-        return n
+    letras = [c for c in n if c.isalpha()]
+    if n.upper() != n and sum(c.isupper() for c in letras) < 0.6 * len(letras):
+        return NOMES_CERTOS.get(n, n)
     pal = n.lower().split()
-    return " ".join(p if (i and p in PEQUENAS) else p[:1].upper() + p[1:] for i, p in enumerate(pal))
+    n = " ".join(p if (i and p in PEQUENAS) else p[:1].upper() + p[1:] for i, p in enumerate(pal))
+    return NOMES_CERTOS.get(n, n)
 
 
 # ------------------------------------------------------------------ talentos
@@ -116,6 +134,8 @@ ESPEC = re.compile(r"^Especialização ([A-ZÁÉÍÓÚ][\wÀ-ú ]+?)(?:\s+era \d
 CHAVE = re.compile(r"^Talento-chave de ([A-ZÁÉÍÓÚ][\wÀ-ú ]+)$")
 TAL_DE = re.compile(r"^TALENTOS DE (ALOMANCIA|FERUQUEMIA)(?: DE ([A-ZÁÉÍÓÚÇ]+))?$")
 TAL_ANC = re.compile(r"^Talentos d[eo] (Kandra|Sangue de Koloss)$")
+SECAO_COMUM = re.compile(r"^(Usando (a )?(Alomancia|Feruquemia)|Escolhendo |Usos Criativos|Talentos d[eo]s? |"
+                         r"Queimar [A-ZÁ]|Armazenar [A-ZÁ]|Drenar [A-ZÁ]|Objetivos? d[eo] |Perícia Inicial:)")
 NOME_OK = re.compile(r"^[A-ZÁÉÍÓÚÂÊÔÇ][\wÀ-úçãõâêôíéáóú'’\- ()]{2,60}$")
 
 
@@ -231,6 +251,8 @@ def extrair_talentos(paginas, arvores=()):
             if (linha_util(l) or TAL_DE.match(l.strip()) or re.match(r"^DE [A-ZÁÉÍÓÚÇ]+$", l.strip())
                     or (l.strip().isupper() and len(l.strip()) < 60 and "Pré-requisitos" in prox)):
                 linhas.append((pg, l.rstrip()))
+            elif l == CORTE or eh_secao(l):
+                linhas.append((pg, CORTE))
 
     talentos, ctx = [], {"grupo": "", "esp": "", "trilha": ""}
     marcas = []                     # (indice, nome, n_linhas_nome, pre, ativ, idx_ativ, ctx)
@@ -286,12 +308,19 @@ def extrair_talentos(paginas, arvores=()):
         fim = marcas[k + 1][0] - marcas[k + 1][2] if k + 1 < len(marcas) else min(len(linhas), j + 60)
         corpo = [x[1] for x in linhas[j + 1:fim]]
         # corta no próximo cabeçalho de seção
+        tem_regra = False
         for z, l in enumerate(corpo):
-            if ESPEC.match(l.strip()) or CHAVE.match(l.strip()) or TAL_DE.match(l.strip()) or TAL_ANC.match(l.strip()):
+            s = l.strip()
+            # Corte antes de qualquer regra: a diagramação separou o texto do talento.
+            # Seguir adiante pegaria o texto de outro; melhor ficar vazio e mandar ao livro.
+            if not s.startswith(">") and s != CORTE:
+                tem_regra = True
+            if (s == CORTE or ESPEC.match(s) or CHAVE.match(s) or TAL_DE.match(s) or TAL_ANC.match(s)
+                    or ATIV.match(s) or s.startswith("Duração:") or SECAO_COMUM.match(s)):
                 corpo = corpo[:z]
                 break
         amb = corrido([l[2:] for l in corpo if l.startswith("> ")])
-        regra = corrido([l for l in corpo if not l.startswith("> ")])
+        regra = corrido([l for l in corpo if not l.startswith("> ") and l != CORTE])
         regra = re.sub(r"\s*Talentos de [A-ZÁÉÍÓÚ][^.]*?Os talentos a seguir.*$", "", regra)
         regra = re.sub(r"\s*Os talentos a seguir, apresentados.*$", "", regra)
         talentos.append({
@@ -307,6 +336,16 @@ def extrair_talentos(paginas, arvores=()):
         k = (t["nome"].lower(), t["pagina"])
         if k not in melhor or len(t["descricao"]) > len(melhor[k]["descricao"]):
             melhor[k] = t
+    # texto que a diagramação do livro separou do talento: usa o de outro talento
+    # de mesmo nome (o livro repete talentos em árvores diferentes)
+    for t in melhor.values():
+        if len(t["descricao"]) < 40:
+            outros = sorted((o["descricao"] for o in melhor.values()
+                             if o is not t and o["nome"].lower() == t["nome"].lower() and len(o["descricao"]) >= 40), key=len)
+            if outros:
+                t["descricao"] = outros[0]
+                t["resumo"] = resumo(outros[0])
+                t["custo"] = t["custo"] or achar_custo(outros[0])
     propagar_arvore(list(melhor.values()))
     aplicar_arvores(list(melhor.values()), list(arvores))
     saida = {"heroicos": [], "nascidos": [], "artes": [], "ancestrais": []}
@@ -367,7 +406,7 @@ def propagar_arvore(todos: list) -> None:
 def paginas_de_busca(paginas):
     saida = []
     for pg, ls in paginas:
-        texto = "\n".join(l[2:] if l.startswith("> ") else l for l in ls if l.strip() and not l.startswith("_(página"))
+        texto = "\n".join(l[2:] if l.startswith("> ") else l for l in ls if l.strip() and not l.startswith("_(página") and l != CORTE)
         if len(texto) < 120:
             continue
         tit = [l.strip() for l in ls if eh_nome(l) and len(l.strip()) > 4][:6]

@@ -14,7 +14,7 @@ import {
   ORDENS_RADIANTES, fluxosDaOrdem, IDEAIS,
   efeitosAtivos, atributoEfetivo, movimentoEfetivo,
   ACOES_RADIANTE, condicaoPorNome,
-  TRILHAS_METAL, metaisDaEra, investiduraMaximaDe, cargasMaximas,
+  TRILHAS_METAL, metaisDaEra, investiduraMaximaDe, cargasMaximas, trilhaNaEra,
 } from './sistema.js';
 import { fichaAtual, salvar, descansoLongo } from './estado.js';
 import { rolarExpressao, sinal } from './dados.js';
@@ -610,7 +610,7 @@ function ajustesMistborn(f) {
       <select data-campo="ordem" style="border:1px solid var(--borda);padding:.3rem">
         <option value="">Nenhuma (sem poderes)</option>
         ${TRILHAS_METAL.map((t) => `
-          <option value="${esc(t.nome)}" ${t.nome === f.ordem ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}
+          <option value="${esc(t.nome)}" ${t.nome === f.ordem ? 'selected' : ''}>${esc(t.nome)}${trilhaNaEra(t, f.era) ? '' : ` (só na era ${t.era})`}</option>`).join('')}
       </select>
     </label>
     <p class="campo__dica">${trilha
@@ -1061,7 +1061,18 @@ function ligar() {
       // da ordem, com 1 graduação em cada (cap.5). Só semeia o que está zerado,
       // para nunca sobrescrever o que o jogador já anotou.
       // Mistborn: escolher a trilha de Nascido do Metal liga as Artes Metálicas
-      if (campoNome === 'ordem' && f.jogo === 'mistborn') f.radiante = !!valor;
+      // e põe o talento-chave dela (é ele que dá a Investidura); as trilhas se excluem
+      if (campoNome === 'ordem' && f.jogo === 'mistborn') {
+        const chaves = TRILHAS_METAL.map((t) => t.talentoChave);
+        const nova = TRILHAS_METAL.find((t) => t.nome === valor);
+        const saiu = f.talentos.filter((n) => chaves.includes(n) && n !== nova?.talentoChave);
+        f.talentos = f.talentos.filter((n) => !saiu.includes(n));
+        if (nova && !f.talentos.includes(nova.talentoChave)) f.talentos.push(nova.talentoChave);
+        f.radiante = !!nova;
+        f.investiduraMaxima = investiduraMaximaDe(f);
+        f.investidura = Math.min(f.investidura || 0, f.investiduraMaxima);
+        if (saiu.length) recado(`${saiu.join(', ')} saiu dos talentos: só dá para ter uma trilha de Nascido do Metal`);
+      }
       if (campoNome === 'ordem') {
         fluxosDaOrdem(valor).forEach((fluxo) => {
           if (!f.fluxos[fluxo.nome]) f.fluxos[fluxo.nome] = 1;

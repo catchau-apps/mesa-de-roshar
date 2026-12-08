@@ -143,7 +143,8 @@ function trechosPara(texto, f) {
   const trechos = [];
   const paginas = new Set();
   for (const termo of termos.slice(0, 4)) {
-    const [achado] = buscar(termo, { limite: 1 });
+    // o livro antigo de Mistborn é de outro sistema: o Mestre não segue as regras dele
+    const achado = buscar(termo, { limite: 3 }).find((x) => !/^vdoc.pub_mistborn/.test(x.livro));
     if (!achado || paginas.has(`${achado.livro}:${achado.pagina}`)) continue;
     paginas.add(`${achado.livro}:${achado.pagina}`);
     trechos.push({ livro: achado.livro, pagina: String(achado.pagina), texto: achado.trecho.slice(0, 850) });

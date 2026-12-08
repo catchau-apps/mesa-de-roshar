@@ -554,7 +554,7 @@ export const JOGOS = {
 /* Trilhas de Nascido do Metal e metais: vazias em Stormlight. */
 export const TRILHAS_METAL = [];
 export const METAIS = [];
-export { metaisDaEra, TALENTOS_COM_INVESTIDURA } from './mistborn.js';
+export { metaisDaEra, TALENTOS_COM_INVESTIDURA, PARES_DE_METAL, trilhaNaEra } from './mistborn.js';
 
 const copia = (v) => (Array.isArray(v) ? v.map((x) => (typeof x === 'object' ? { ...x } : x)) : { ...v });
 const tabelas = () => ({

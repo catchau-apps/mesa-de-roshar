@@ -62,7 +62,7 @@ export function abrirDescricaoDoTalento(nome, ficha) {
               ${t.ativacao ? ' · <strong>' + esc(t.ativacao) + '</strong>' : ''}
             </p>
             <p class="talento__pre">${chipsDeClausulas(clausulas)}</p>
-            <p class="talento__texto">${esc(t.descricao)}</p>
+            <p class="talento__texto">${t.descricao ? esc(t.descricao) : `O texto deste talento não saiu certo do livro: leia na página ${t.pagina || "do livro"}.`}</p>
           </article>`;
       }).join('')
       : `<p class="campo__dica">${pacoteAtual()
@@ -195,7 +195,7 @@ export function abrirCatalogoDeTalentos(ficha, aoEscolher) {
           ${t.ativacao ? ' · <strong>' + esc(t.ativacao) + '</strong>' : ''}
         </p>
         <p class="talento__pre">${chipsDeClausulas(clausulas)}</p>
-        <p class="talento__texto">${esc(t.descricao)}</p>
+        <p class="talento__texto">${t.descricao ? esc(t.descricao) : `O texto deste talento não saiu certo do livro: leia na página ${t.pagina || "do livro"}.`}</p>
         <div class="talento__acoes">
           ${jaTem
             ? '<span class="campo__dica" style="margin:0">já está na ficha</span>'

@@ -4,7 +4,7 @@
 
 import { jogoAtual } from './sistema.js';
 import { fichaAtual } from './estado.js';
-import { pacoteAtual, buscar, livrosDoPacote, realcar, instalarPacote, removerPacote } from './pacote.js';
+import { pacoteAtual, buscar, livrosDoPacote, realcar, instalarPacote, removerPacote, nomeDoLivro } from './pacote.js';
 import { esc, recado, ligarAcoes, icone, confirmar } from './ui.js';
 
 let raiz;
@@ -80,7 +80,7 @@ function comPacote() {
   const resultados = consulta.trim().length >= 2 ? buscar(consulta, { livro }) : null;
   return `
     <div class="painel__cabeca">
-      <div><h2>Regras</h2><p>${paginas} páginas ${mistborn ? 'do livro de Mistborn' : 'dos livros de Stormlight'}. A busca segue o jogo da ficha aberta.</p></div>
+      <div><h2>Regras</h2><p>${paginas} páginas ${mistborn ? (livros.length > 1 ? 'dos livros de Mistborn' : 'do livro de Mistborn') : 'dos livros de Stormlight'}. A busca segue o jogo da ficha aberta.</p></div>
       <div class="painel__acoes">
         <button class="btn btn--pequeno btn--perigo" data-acao="remover-pacote">Remover pacote</button>
       </div>
@@ -99,7 +99,7 @@ function comPacote() {
             aria-pressed="${livro === ''}">Todos</button>
           ${livrosDoPacote().map((l) => `
             <button type="button" class="etiqueta alternavel" data-acao="livro" data-livro="${esc(l)}"
-              aria-pressed="${livro === l}">${esc(l)}</button>`).join('')}
+              aria-pressed="${livro === l}">${esc(nomeDoLivro(l))}</button>`).join('')}
         </div>
       </div>
     </section>
@@ -129,7 +129,7 @@ function listaResultados(resultados) {
     ${resultados.map((r, i) => `
       <article class="achado">
         <div class="achado__cabeca">
-          <span class="etiqueta etiqueta--luz">${esc(r.livro)}</span>
+          <span class="etiqueta etiqueta--luz">${esc(nomeDoLivro(r.livro))}</span>
           <span class="campo__dica" style="margin:0">página ${r.pagina}</span>
         </div>
         <div class="achado__trecho" id="trecho-${i}">${realcar(r.trecho, r.termos, esc)}</div>

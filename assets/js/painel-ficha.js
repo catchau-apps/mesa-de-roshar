@@ -14,6 +14,7 @@ import {
   ORDENS_RADIANTES, fluxosDaOrdem, IDEAIS,
   efeitosAtivos, atributoEfetivo, movimentoEfetivo,
   ACOES_RADIANTE, condicaoPorNome,
+  TRILHAS_METAL, metaisDaEra, investiduraMaximaDe, cargasMaximas,
 } from './sistema.js';
 import { fichaAtual, salvar, descansoLongo } from './estado.js';
 import { rolarExpressao, sinal } from './dados.js';
@@ -107,7 +108,7 @@ export function desenharFicha() {
       ${pericias(f)}
       ${derivados(f)}
       ${condicoesEEspecialidades(f)}
-      ${acoesDeRadiante(f)}
+      ${f.jogo === 'mistborn' ? artesMetalicas(f) : acoesDeRadiante(f)}
       ${armasETalentos(f)}
 
       <p class="folha__verso">verso</p>
@@ -125,7 +126,7 @@ function cabecalho(f) {
               <path d="M16 2 27 9v14L16 30 5 23V9z" stroke-linejoin="round"/>
               <path d="M16 9v14M16 16l7-4M16 16l-7-4" stroke-linecap="round"/>
             </svg>
-            <span><b>COSMERE</b><span>o jogo de rpg</span></span>
+            <span><b>COSMERE</b><span>${f.jogo === 'mistborn' ? 'Mistborn' : 'o jogo de rpg'}</span></span>
           </div>`)}
         ${campo('Nome do jogador', 'jogador', f.jogador)}
       </div>
@@ -223,10 +224,11 @@ function recursos(f) {
 
       ${par('foco', 'foco', 'Foco máximo', focoMaximo(f))}
 
-      ${f.radiante
-        ? par('investidura', 'investidura', 'Investidura máx.', f.investiduraMaxima || 0)
+      ${(f.jogo === 'mistborn' ? investiduraMaximaDe(f) > 0 : f.radiante)
+        ? par('investidura', 'investidura', 'Investidura máx.', investiduraMaximaDe(f))
         : `<div class="recurso-folha recurso-folha--investidura">
-             ${moldura('<div class="recurso-folha--desligado">Investidura<br>só para Radiantes</div>')}
+             ${moldura(`<div class="recurso-folha--desligado">Investidura<br>${f.jogo === 'mistborn'
+               ? 'só para quem usa Alomancia' : 'só para Radiantes'}</div>`)}
            </div>`}
     </div>`;
 }
@@ -382,7 +384,7 @@ function condicoesEEspecialidades(f) {
 
       ${moldura(`
         <span class="rotulo">Especialidades</span>
-        ${listaEtiquetas('especialidades', f.especialidades, 'Ex.: Espada longa, Alethiana')}`)}
+        ${listaEtiquetas('especialidades', f.especialidades, f.jogo === 'mistborn' ? 'Ex.: Espada longa, Skaa' : 'Ex.: Espada longa, Alethiana')}`)}
     </div>`;
 }
 
@@ -413,6 +415,94 @@ function acoesDeRadiante(f) {
       <p class="campo__dica" style="padding:0 .55rem .5rem">
         Usar uma ação gasta a Investidura e ajusta a ficha sozinha.
       </p>`)}`;
+}
+
+/* Mistborn: o que o Nascido do Metal tem de próprio. Beber o Frasco enche a
+   Investidura; cada poder começa nascente e fica completo quando o objetivo
+   de treino é cumprido, o que libera a árvore daquele metal; as mentes de
+   metal guardam cargas até 2 + graduações em Feruquemia. */
+function artesMetalicas(f) {
+  const trilha = TRILHAS_METAL.find((t) => t.nome === f.ordem);
+  if (!f.radiante && !f.poderes.length && !f.mentes.length) return '';
+  const investidura = f.investidura || 0;
+  const temInvestidura = investiduraMaximaDe(f) > 0;
+  const artes = !trilha || trilha.arte === 'ambas' ? ['Alomancia', 'Feruquemia'] : [trilha.arte];
+  const metais = metaisDaEra(f.era);
+  const usaMentes = artes.includes('Feruquemia') || f.mentes.length;
+  const teto = cargasMaximas(f);
+
+  return moldura(`
+    <span class="rotulo">Artes Metálicas${trilha ? ' · ' + esc(trilha.nome) : ''}</span>
+    <div class="acoes-radiante">
+      ${temInvestidura ? ACOES_RADIANTE.map((a) => `
+        <div class="acao-radiante">
+          <button type="button" class="acao-radiante__ver" data-acao="ver-acao" data-nome="${esc(a.nome)}"
+            title="O que essa ação faz">
+            <span class="acao-radiante__nome">${esc(a.nome)}</span>
+            <span class="selo selo--custo">${esc(a.custo)}</span>
+          </button>
+          <button type="button" class="btn btn--pequeno btn--principal"
+            data-acao="usar-acao" data-nome="${esc(a.nome)}">Usar</button>
+        </div>`).join('') : ''}
+
+      ${f.poderes.map((x, i) => `
+        <div class="acao-radiante">
+          <span class="acao-radiante__ver" style="cursor:default">
+            <span class="acao-radiante__nome">${esc(x.arte)} de ${esc(x.metal)}</span>
+            <span class="campo__dica" style="margin:0">${x.completo
+              ? 'Completo: a árvore de talentos deste metal está aberta.'
+              : 'Nascente: só a versão inicial, até cumprir o objetivo de treino.'}</span>
+          </span>
+          <button type="button" class="btn btn--pequeno" data-acao="poder-completo" data-indice="${i}"
+            aria-pressed="${!!x.completo}">${x.completo ? 'Voltar a nascente' : 'Marcar completo'}</button>
+          <button type="button" class="btn btn--pequeno btn--fantasma" data-acao="poder-tirar" data-indice="${i}"
+            aria-label="Remover ${esc(x.arte)} de ${esc(x.metal)}">×</button>
+        </div>`).join('')}
+    </div>
+    <div class="entrada-folha">
+      <select data-novo-poder="arte" aria-label="Arte do novo poder">
+        ${artes.map((a) => `<option>${a}</option>`).join('')}
+      </select>
+      <select data-novo-poder="metal" aria-label="Metal do novo poder">
+        ${metais.map((m) => `<option value="${esc(m.metal)}">${esc(m.metal)}${m.brumoso ? ' (' + esc(m.brumoso) + ')' : ''}</option>`).join('')}
+      </select>
+      <button type="button" data-acao="poder-add">+ Poder</button>
+    </div>
+    ${trilha?.poderes === 'todos' ? `
+      <div class="entrada-folha" style="padding-top:0">
+        <button type="button" data-acao="poderes-todos" style="width:100%">
+          Pôr todos os poderes de ${esc(trilha.arte)} da era ${f.era || 1}
+        </button>
+      </div>` : ''}
+
+    ${usaMentes ? `
+      <span class="rotulo">Mentes de metal <span class="rotulo--fraco">· até ${teto} cargas cada</span></span>
+      <div class="acoes-radiante">
+        ${f.mentes.length ? f.mentes.map((m, i) => `
+          <div class="acao-radiante">
+            <span class="acao-radiante__ver" style="cursor:default">
+              <span class="acao-radiante__nome">Mente de ${esc(m.metal)}</span>
+              <span class="campo__dica" style="margin:0">${m.cargas || 0} de ${teto} cargas</span>
+            </span>
+            <span class="recurso-folha__passos">
+              <button type="button" data-acao="mente-carga" data-indice="${i}" data-delta="-1"
+                aria-label="Gastar uma carga da mente de ${esc(m.metal)}" ${(m.cargas || 0) <= 0 ? 'disabled' : ''}>−</button>
+              <button type="button" data-acao="mente-carga" data-indice="${i}" data-delta="1"
+                aria-label="Guardar uma carga na mente de ${esc(m.metal)}" ${(m.cargas || 0) >= teto ? 'disabled' : ''}>+</button>
+            </span>
+            <button type="button" class="btn btn--pequeno btn--fantasma" data-acao="mente-tirar" data-indice="${i}"
+              aria-label="Remover a mente de ${esc(m.metal)}">×</button>
+          </div>`).join('')
+        : '<p class="campo__dica" style="margin:0">Nenhuma mente de metal ainda. Ela chega ao cumprir o objetivo "Construir Sua Mente de Metal".</p>'}
+      </div>
+      <div class="entrada-folha">
+        <select data-nova-mente aria-label="Metal da nova mente de metal">
+          ${metais.map((m) => `<option>${esc(m.metal)}</option>`).join('')}
+        </select>
+        <button type="button" data-acao="mente-add">+ Mente de metal</button>
+      </div>` : ''}
+    ${temInvestidura ? `<p class="campo__dica" style="padding:0 .55rem .5rem">
+      Investidura atual: ${investidura}. Beber o Frasco enche até o máximo.</p>` : ''}`);
 }
 
 function listaEtiquetas(lista, itens, marcador, acaoAoTocar = '') {
@@ -503,6 +593,32 @@ function armasETalentos(f) {
     </div>`;
 }
 
+/* Mistborn: a era muda os metais e as armas de fogo; a trilha de Nascido do
+   Metal diz as perícias Investidas. Pegar o talento-chave já marca a trilha. */
+function ajustesMistborn(f) {
+  const trilha = TRILHAS_METAL.find((t) => t.nome === f.ordem);
+  return `
+    <label class="campo">
+      <span class="campo__rotulo">Era</span>
+      <select data-campo="era" style="border:1px solid var(--borda);padding:.3rem">
+        <option value="1" ${String(f.era) !== '2' ? 'selected' : ''}>Era 1: o Império Final</option>
+        <option value="2" ${String(f.era) === '2' ? 'selected' : ''}>Era 2: armas de fogo e ferrovias</option>
+      </select>
+    </label>
+    <label class="campo" style="margin-top:.5rem">
+      <span class="campo__rotulo">Trilha de Nascido do Metal</span>
+      <select data-campo="ordem" style="border:1px solid var(--borda);padding:.3rem">
+        <option value="">Nenhuma (sem poderes)</option>
+        ${TRILHAS_METAL.map((t) => `
+          <option value="${esc(t.nome)}" ${t.nome === f.ordem ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}
+      </select>
+    </label>
+    <p class="campo__dica">${trilha
+      ? `${esc(trilha.tema)} Talento-chave: <strong>${esc(trilha.talentoChave)}</strong>.
+         Perícias de Arte Metálica: <strong>${ORDENS_RADIANTES[trilha.nome].join('</strong> e <strong>')}</strong>.`
+      : 'Escolha a trilha (ou pegue o talento-chave dela) para a Alomancia ou a Feruquemia aparecer.'}</p>`;
+}
+
 function verso(f) {
   /* As colunas seguem o verso da ficha impressa: aparência à esquerda,
      equipamento e marcos no meio, propósito e objetivos à direita. */
@@ -515,12 +631,13 @@ function verso(f) {
         ${moldura(`
           <div class="caixa-folha__corpo">
             <span class="rotulo" style="padding-left:0;padding-right:0">Ajustes</span>
+            ${f.jogo === 'mistborn' ? ajustesMistborn(f) : `
             <label class="linha" style="cursor:pointer;gap:.5rem;font-size:.85rem">
               <input type="checkbox" data-campo="radiante" ${f.radiante ? 'checked' : ''}
                      style="width:17px;height:17px;min-height:auto;accent-color:var(--luz);padding:0">
               Cavaleiro Radiante
-            </label>
-            ${f.radiante ? `
+            </label>`}
+            ${f.radiante && f.jogo !== 'mistborn' ? `
               <label class="campo" style="margin-top:.5rem">
                 <span class="campo__rotulo">Ordem</span>
                 <select data-campo="ordem" style="border:1px solid var(--borda);padding:.3rem">
@@ -537,10 +654,12 @@ function verso(f) {
               ${passoNumero('Ajuste de vida', 'ajusteVida', f.ajusteVida || 0)}
               ${passoNumero('Ajuste de foco', 'ajusteFoco', f.ajusteFoco || 0)}
               ${passoNumero('Deflexão', 'deflexao', f.deflexao || 0, 0)}
-              ${f.radiante ? passoNumero('Investidura máx.', 'investiduraMaxima', f.investiduraMaxima || 0, 0) : ''}
+              ${f.radiante && f.jogo !== 'mistborn' ? passoNumero('Investidura máx.', 'investiduraMaxima', f.investiduraMaxima || 0, 0) : ''}
+              ${f.jogo === 'mistborn' && investiduraMaximaDe(f) > 0 ? passoNumero('Ajuste de Investidura', 'ajusteInvestidura', f.ajusteInvestidura || 0) : ''}
             </div>
             <p class="campo__dica">
-              Vida = 10 + FOR + ajuste · Foco = 2 + VON + ajuste.
+              Vida = 10 + FOR + ajuste · Foco = 2 + VON + ajuste.${f.jogo === 'mistborn'
+                ? ' Investidura = 2 + o maior entre CON e PRE (+ patamar com o talento Investido) + ajuste.' : ''}
               Os ganhos de nível entram no ajuste: +5 nos níveis 2 a 5, +4+FOR no 6, +4 do 7 ao 10.
             </p>
           </div>`)}
@@ -550,7 +669,7 @@ function verso(f) {
         ${moldura(`
           <span class="rotulo">Armadura e equipamento</span>
           <textarea data-campo="equipamento" rows="9" aria-label="Armadura e equipamento">${esc(f.equipamento)}</textarea>`)}
-        ${campo('Marcos', 'marcos', f.marcos)}
+        ${campo(f.jogo === 'mistborn' ? 'Boxes (dinheiro)' : 'Marcos', 'marcos', f.marcos)}
         ${moldura(`
           <span class="rotulo">Anotações</span>
           <textarea data-campo="anotacoes" rows="6" aria-label="Anotações">${esc(f.anotacoes)}</textarea>`)}
@@ -576,7 +695,7 @@ function verso(f) {
           <div class="entrada-folha">
             <button type="button" data-acao="novo-objetivo">+ Objetivo</button>
           </div>`)}
-        ${f.radiante ? moldura(`
+        ${f.radiante && f.jogo !== 'mistborn' ? moldura(`
           <span class="rotulo">Ideais jurados</span>
           <div class="ideais">
             ${IDEAIS.map((nome, i) => `
@@ -617,7 +736,7 @@ function atualizarSaidas(f) {
   };
   escreve('vidaMaximo', vidaMaxima(f));
   escreve('focoMaximo', focoMaximo(f));
-  escreve('investiduraMaximo', f.investiduraMaxima || 0);
+  escreve('investiduraMaximo', investiduraMaximaDe(f));
   escreve('deflexao', f.deflexao || 0);
   escreve('cabecalho',
     `Nível ${f.nivel} · patamar ${patamar(f)}${f.trilhas ? ' · ' + f.trilhas : ''}`);
@@ -643,7 +762,7 @@ function ligar() {
     vital(alvo) {
       const f = fichaAtual();
       const chave = alvo.dataset.vital;
-      const tetos = { vida: vidaMaxima(f), foco: focoMaximo(f), investidura: f.investiduraMaxima || 0 };
+      const tetos = { vida: vidaMaxima(f), foco: focoMaximo(f), investidura: investiduraMaximaDe(f) };
       f[chave] = Math.max(0, Math.min(tetos[chave], f[chave] + Number(alvo.dataset.delta)));
       salvar(); desenharFicha(); tremer();
     },
@@ -792,7 +911,7 @@ function ligar() {
       if (!acao) return;
 
       if (acao.aplica === 'encherInvestidura') {
-        f.investidura = f.investiduraMaxima || 0;
+        f.investidura = investiduraMaximaDe(f);
         recado('Investidura cheia');
       } else if ((f.investidura || 0) < 1) {
         recado('Sem Investidura'); return;
@@ -821,6 +940,59 @@ function ligar() {
       salvar(); desenharFicha(); tremer();
     },
 
+    /* Mistborn: poderes e mentes de metal */
+    'poder-add'() {
+      const f = fichaAtual();
+      const arte = raiz.querySelector('[data-novo-poder="arte"]')?.value;
+      const metal = raiz.querySelector('[data-novo-poder="metal"]')?.value;
+      if (!arte || !metal) return;
+      if (f.poderes.some((x) => x.arte === arte && x.metal === metal)) { recado('Esse poder já está na ficha'); return; }
+      f.poderes.push({ arte, metal, completo: false });
+      salvar(); desenharFicha();
+    },
+    'poderes-todos'() {
+      const f = fichaAtual();
+      const trilha = TRILHAS_METAL.find((t) => t.nome === f.ordem);
+      if (!trilha) return;
+      let novos = 0;
+      for (const m of metaisDaEra(f.era)) {
+        if (f.poderes.some((x) => x.arte === trilha.arte && x.metal === m.metal)) continue;
+        // Nascido da Bruma usa o Atium completo desde o começo (cap.5)
+        f.poderes.push({ arte: trilha.arte, metal: m.metal, completo: trilha.arte === 'Alomancia' && m.metal === 'Atium' });
+        novos += 1;
+      }
+      recado(novos ? `${novos} poderes adicionados, todos nascentes` : 'Todos os poderes já estão na ficha');
+      salvar(); desenharFicha();
+    },
+    'poder-completo'(alvo) {
+      const x = fichaAtual().poderes[Number(alvo.dataset.indice)];
+      if (!x) return;
+      x.completo = !x.completo;
+      salvar(); desenharFicha(); tremer();
+    },
+    'poder-tirar'(alvo) {
+      fichaAtual().poderes.splice(Number(alvo.dataset.indice), 1);
+      salvar(); desenharFicha();
+    },
+    'mente-add'() {
+      const f = fichaAtual();
+      const metal = raiz.querySelector('[data-nova-mente]')?.value;
+      if (!metal) return;
+      f.mentes.push({ metal, cargas: 0 });
+      salvar(); desenharFicha();
+    },
+    'mente-carga'(alvo) {
+      const f = fichaAtual();
+      const m = f.mentes[Number(alvo.dataset.indice)];
+      if (!m) return;
+      m.cargas = Math.max(0, Math.min(cargasMaximas(f), (m.cargas || 0) + Number(alvo.dataset.delta)));
+      salvar(); desenharFicha(); tremer();
+    },
+    'mente-tirar'(alvo) {
+      fichaAtual().mentes.splice(Number(alvo.dataset.indice), 1);
+      salvar(); desenharFicha();
+    },
+
     'subir-nivel'() { subirDeNivel(); },
 
     'novo-objetivo'() {
@@ -844,7 +1016,11 @@ function ligar() {
       const f = fichaAtual();
       const nome = alvo.dataset.alvo;
       const minimo = ['deflexao', 'investiduraMaxima'].includes(nome) ? 0 : -Infinity;
+      const antes = investiduraMaximaDe(f);
       f[nome] = Math.max(minimo, (Number(f[nome]) || 0) + Number(alvo.dataset.delta));
+      if (nome === 'ajusteInvestidura') {
+        f.investidura = Math.max(0, Math.min(investiduraMaximaDe(f), (f.investidura || 0) + investiduraMaximaDe(f) - antes));
+      }
       salvar(); desenharFicha(); tremer();
     },
 
@@ -868,11 +1044,11 @@ function ligar() {
     raiz.querySelector(`[data-acao="por-item"][data-lista="${entrada.dataset.novo}"]`)?.click();
   });
 
-  const NUMERICOS = ['nivel', 'ajusteVida', 'ajusteFoco', 'deflexao', 'investiduraMaxima'];
+  const NUMERICOS = ['nivel', 'ajusteVida', 'ajusteFoco', 'deflexao', 'investiduraMaxima', 'ajusteInvestidura', 'era'];
   /* Só estes mudam a estrutura da ficha (quais caixas existem). Os demais
      mexem apenas em números já desenhados, e para esses basta repintar as
      saídas — redesenhar tudo a cada tecla é o que fazia o cursor pular. */
-  const ESTRUTURAIS = ['radiante', 'ordem'];
+  const ESTRUTURAIS = ['radiante', 'ordem', 'era'];
 
   ligarEntradas(raiz, {
     '*'(alvo, valor) {
@@ -884,6 +1060,8 @@ function ligar() {
       // Ao jurar o Primeiro Ideal o Radiante ganha uma perícia para cada fluxo
       // da ordem, com 1 graduação em cada (cap.5). Só semeia o que está zerado,
       // para nunca sobrescrever o que o jogador já anotou.
+      // Mistborn: escolher a trilha de Nascido do Metal liga as Artes Metálicas
+      if (campoNome === 'ordem' && f.jogo === 'mistborn') f.radiante = !!valor;
       if (campoNome === 'ordem') {
         fluxosDaOrdem(valor).forEach((fluxo) => {
           if (!f.fluxos[fluxo.nome]) f.fluxos[fluxo.nome] = 1;

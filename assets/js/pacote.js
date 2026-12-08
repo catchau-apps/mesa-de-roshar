@@ -4,6 +4,7 @@
    Ele nunca sai do navegador: não há servidor para onde mandar.
    ========================================================================= */
 
+import { jogoAtual } from './sistema.js';
 const BANCO = 'mesa-roshar';
 const ARMAZEM = 'pacote';
 const CHAVE = 'atual';
@@ -32,6 +33,7 @@ export const gravarPacote = (dados) => transacao('readwrite', (loja) => loja.put
 export const lerPacote    = ()      => transacao('readonly',  (loja) => loja.get(CHAVE));
 export const apagarPacote = ()      => transacao('readwrite', (loja) => loja.delete(CHAVE));
 
+
 export const normalizar = (s) =>
   String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -39,7 +41,36 @@ export const normalizar = (s) =>
    esse trabalho a cada tecla. É lido por um acessor, e não por um export
    mutável: binding que muda depois do import é fonte de bug silencioso. */
 let PACOTE = null;
-export const pacoteAtual = () => PACOTE;
+let VISTA_MISTBORN = null;
+
+/* Em ficha de Mistborn, o pacote é visto pelo lado de Mistborn: os talentos,
+   culturas, conjuntos e perícias de lá ocupam os mesmos campos, para o
+   construtor e o catálogo funcionarem sem saber de qual jogo vieram.
+   radiantes = trilhas de Nascido do Metal + Artes Metálicas;
+   cantor = talentos de ancestralidade (Kandra e Sangue de Koloss). */
+export function pacoteAtual() {
+  if (!PACOTE || jogoAtual() !== 'mistborn') return PACOTE;
+  if (!PACOTE.mistborn) return { ...PACOTE, talentos: { heroicos: [], radiantes: [], cantor: [] },
+                                 culturas: [], conjuntos: [], pericias: [], semMistborn: true };
+  if (!VISTA_MISTBORN) {
+    const m = PACOTE.mistborn;
+    VISTA_MISTBORN = {
+      ...PACOTE,
+      talentos: {
+        heroicos: m.talentos.heroicos || [],
+        radiantes: [...(m.talentos.nascidos || []), ...(m.talentos.artes || [])],
+        cantor: m.talentos.ancestrais || [],
+        nascidos: m.talentos.nascidos || [],
+        artes: m.talentos.artes || [],
+      },
+      culturas: m.culturas || [], conjuntos: m.conjuntos || [], pericias: m.pericias || [],
+    };
+  }
+  return VISTA_MISTBORN;
+}
+
+/* Que livros a busca olha em cada jogo. */
+const livroDoJogo = (livro) => (jogoAtual() === 'mistborn' ? livro === 'Mistborn' : livro !== 'Mistborn');
 
 export function validarPacote(dados) {
   if (!dados || typeof dados !== 'object') throw new Error('Arquivo vazio ou ilegível.');
@@ -54,6 +85,7 @@ export function prepararPacote(dados) {
   dados.paginas.forEach((p) => { p.norm = normalizar(p.texto); });
   dados.talentos ??= { heroicos: [], radiantes: [], cantor: [] };
   PACOTE = dados;
+  VISTA_MISTBORN = null;
   return dados;
 }
 
@@ -76,6 +108,7 @@ export async function instalarPacote(arquivo) {
 export async function removerPacote() {
   await apagarPacote();
   PACOTE = null;
+  VISTA_MISTBORN = null;
   // sem isso a senha guardada reinstalaria o pacote na próxima abertura
   localStorage.removeItem('mesa-roshar:senha');
   localStorage.removeItem('mesa-roshar:pacote-id');
@@ -158,8 +191,10 @@ export function buscar(consulta, { livro = '', limite = 40 } = {}) {
   const termos = alvo.split(/\s+/).filter(Boolean);
   const achados = [];
 
+  // "Regras" é o livro de regras do jogo da ficha
+  const alvoLivro = livro === 'Regras' && jogoAtual() === 'mistborn' ? 'Mistborn' : livro;
   for (const pagina of PACOTE.paginas) {
-    if (livro && pagina.livro !== livro) continue;
+    if (alvoLivro ? pagina.livro !== alvoLivro : !livroDoJogo(pagina.livro)) continue;
 
     let pontos = 0;
     let temTodos = true;
@@ -177,7 +212,7 @@ export function buscar(consulta, { livro = '', limite = 40 } = {}) {
     const titulos = pagina.titulos || [];
     if (titulos.some((t) => normalizar(t).includes(alvo))) pontos += 300;
     else if (titulos.some((t) => normalizar(t).includes(termos[0]))) pontos += 60;
-    if (pagina.livro === 'Regras') pontos += 8;   // a mecânica costuma estar lá
+    if (pagina.livro === 'Regras' || pagina.livro === 'Mistborn') pontos += 8;   // a mecânica costuma estar lá
 
     achados.push({ pagina, pontos });
   }
@@ -197,7 +232,7 @@ export function buscar(consulta, { livro = '', limite = 40 } = {}) {
 }
 
 export const livrosDoPacote = () =>
-  PACOTE ? [...new Set(PACOTE.paginas.map((p) => p.livro))] : [];
+  PACOTE ? [...new Set(PACOTE.paginas.map((p) => p.livro))].filter(livroDoJogo) : [];
 
 /** Realce sem acento: "persuasao" acha "Persuasão". */
 const CLASSES = { a: '[aáàâã]', e: '[eéê]', i: '[ií]', o: '[oóôõ]', u: '[uú]', c: '[cç]' };

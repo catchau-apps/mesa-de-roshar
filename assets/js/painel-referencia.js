@@ -4,9 +4,10 @@
 
 import {
   ACOES, REACOES, CONDICOES, DIFICULDADES, LESOES,
-  OPORTUNIDADES, COMPLICACOES,
+  OPORTUNIDADES, COMPLICACOES, ehMistborn,
 } from './sistema.js';
 import { pacoteAtual } from './pacote.js';
+import { fichaAtual } from './estado.js';
 import { esc, ligarAcoes } from './ui.js';
 
 let raiz;
@@ -36,7 +37,18 @@ const tabela = (colunas, linhas) => `
       padding:.45rem .5rem;border-bottom:1px solid var(--borda)">${v}</td>`).join('')}</tr>`).join('')}</tbody>
   </table>`;
 
+/* As páginas mudam de um livro para o outro. */
+const PAGINAS = {
+  stormlight: { teste: 'p. 56', vantagem: 'p.58', trama: 'p. 8', acoes: 'p. 303–304', reacoes: 'p. 305', condicoes: 'p. 293–295' },
+  mistborn:   { teste: 'p. 59', vantagem: 'p.61', trama: 'p. 10', acoes: 'p. 318–320', reacoes: 'p. 320', condicoes: 'p. 310–311' },
+};
+
 export function desenharReferencia() {
+  fichaAtual();                         // põe as regras do jogo da ficha aberta
+  const pg = PAGINAS[ehMistborn() ? 'mistborn' : 'stormlight'];
+  const acoes = ehMistborn()
+    ? [...ACOES, ['Beber o Frasco', '1', 'Enche a Investidura. Tira Exaurido dos metais do frasco e põe nos que não estão nele.']]
+    : ACOES;
   raiz.innerHTML = `
     <div class="painel__cabeca">
       <div><h2>Ajuda de mesa</h2><p>O essencial para não parar o jogo procurando no livro.</p></div>
@@ -45,13 +57,13 @@ export function desenharReferencia() {
     <div class="grade grade--2" style="align-items:start">
       <div class="pilha">
         <section class="cartao">
-          <div class="cartao__cabeca"><h3>Como funciona um teste</h3><span class="cartao__fonte">p. 56</span></div>
+          <div class="cartao__cabeca"><h3>Como funciona um teste</h3><span class="cartao__fonte">${pg.teste}</span></div>
           <div class="cartao__corpo">
             <p style="margin:0 0 .75rem;font-size:.95rem;line-height:1.7">
               <strong style="color:var(--luz)">d20 + atributo + graduações</strong> contra a CD.<br>
               Ao acertar um ataque, some o modificador da perícia ao dano.<br>
               <strong>Vantagem:</strong> role dois de um dado escolhido e fique com o melhor;
-              desvantagem, com o pior. <span class="campo__dica" style="display:inline">(p.58)</span>
+              desvantagem, com o pior. <span class="campo__dica" style="display:inline">(${pg.vantagem})</span>
             </p>
             ${tabela(['Dificuldade', 'CD'],
               DIFICULDADES.map(([n, v]) => [esc(n), `<strong class="num" style="color:var(--ambar)">${v}</strong>`]))}
@@ -59,7 +71,7 @@ export function desenharReferencia() {
         </section>
 
         <section class="cartao">
-          <div class="cartao__cabeca"><h3>Dado de trama</h3><span class="cartao__fonte">p. 8</span></div>
+          <div class="cartao__cabeca"><h3>Dado de trama</h3><span class="cartao__fonte">${pg.trama}</span></div>
           <div class="cartao__corpo">
             ${tabela(['d6', 'Resultado'], [
               ['1', '<strong style="color:var(--granada)">Complicação</strong> · +2 no teste'],
@@ -86,17 +98,17 @@ export function desenharReferencia() {
 
       <div class="pilha">
         <section class="cartao">
-          <div class="cartao__cabeca"><h3>Ações</h3><span class="cartao__fonte">p. 303–304</span></div>
-          <div class="cartao__corpo">${ACOES.map(([n, c, d]) => item(n, c, d)).join('')}</div>
+          <div class="cartao__cabeca"><h3>Ações</h3><span class="cartao__fonte">${pg.acoes}</span></div>
+          <div class="cartao__corpo">${acoes.map(([n, c, d]) => item(n, c, d)).join('')}</div>
         </section>
 
         <section class="cartao">
-          <div class="cartao__cabeca"><h3>Reações</h3><span class="cartao__fonte">p. 305</span></div>
+          <div class="cartao__cabeca"><h3>Reações</h3><span class="cartao__fonte">${pg.reacoes}</span></div>
           <div class="cartao__corpo">${REACOES.map(([n, d]) => item(n, '↻', d)).join('')}</div>
         </section>
 
         <section class="cartao">
-          <div class="cartao__cabeca"><h3>Condições</h3><span class="cartao__fonte">p. 293–295</span></div>
+          <div class="cartao__cabeca"><h3>Condições</h3><span class="cartao__fonte">${pg.condicoes}</span></div>
           <div class="cartao__corpo">${CONDICOES.map((c) => item(c.nome, '', c.texto)).join('')}</div>
         </section>
       </div>

@@ -546,4 +546,5 @@ dialog.catalogo:not([open]){ display:none }
   padding:.25rem .5rem; border-radius:var(--r-p);
 }
 .acao-radiante__ver:hover{ background:var(--luz-fundo) }
+.acao-radiante__ver .selo{ justify-self:start }
 .acao-radiante__nome{ font-weight:650; font-size:.85rem; line-height:1.3 }

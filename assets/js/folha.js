@@ -143,8 +143,9 @@ function cabecalho(f, verso) {
   s += caixa(14, 12, 216, 56, { c: 6 });
   s += `<path d="M44 20 L58 28 V44 L44 52 L30 44 V28 Z" fill="none" stroke="${TINTA}" stroke-width="1.3"/>`;
   s += `<path d="M44 28 V44 M44 36 L51 32 M44 36 L37 32" stroke="${TINTA}" stroke-width="1.1" fill="none"/>`;
-  s += texto(68, 39, verso ? 'ROSHAR' : 'COSMERE', { tam: 19, peso: 'bold', fonte: SERIF });
-  s += texto(69, 52, verso ? 'Guerra das Tempestades' : 'Ficha de personagem', { tam: 7.4, peso: 'bold', cor: TINTA2 });
+  const mb = f.jogo === 'mistborn';
+  s += texto(68, 39, verso ? (mb ? 'SCADRIAL' : 'ROSHAR') : 'COSMERE', { tam: 19, peso: 'bold', fonte: SERIF });
+  s += texto(69, 52, verso ? (mb ? 'Mistborn' : 'Guerra das Tempestades') : 'Ficha de personagem', { tam: 7.4, peso: 'bold', cor: TINTA2 });
   s += caixa(14, 72, 216, 36, { c: 6 });
   s += rotulo(122, 81, 'Nome do jogador');
   s += texto(122, 100, f.jogador || '', { tam: 10, ancora: 'middle' });
@@ -289,11 +290,15 @@ function verso(f, talentosQueSobraram) {
 
   // coluna do meio: armadura, equipamento, marcos; anotações
   s += caixa(214, topo, 190, 300, { c: 6 }) + rotulo(309, topo + 10, 'Armadura e equipamento');
-  const equipamento = [f.armadura ? `${f.armadura} (deflexão ${f.deflexao || 0})` : '', f.equipamento || '']
+  // Mistborn: poderes e mentes de metal vão junto, a ficha impressa não tem caixa para eles
+  const poderes = (f.poderes || []).map((x) => `${x.arte} de ${x.metal}${x.completo ? '' : ' (nascente)'}`).join(', ');
+  const mentes = (f.mentes || []).map((m) => `${m.metal} (${m.cargas || 0} cargas)`).join(', ');
+  const equipamento = [f.armadura ? `${f.armadura} (deflexão ${f.deflexao || 0})` : '', f.equipamento || '',
+    poderes && `Poderes: ${poderes}`, mentes && `Mentes de metal: ${mentes}`]
     .filter(Boolean).join('\n');
   s += bloco(220, topo + 14, 178, 250, quebrar(equipamento, 178, 7), { tam: 7 })[0];
   s += caixa(220, topo + 270, 178, 24, { c: 4 });
-  s += texto(226, topo + 281, 'MARCOS', { tam: 5.6, peso: 'bold', cor: TINTA2 });
+  s += texto(226, topo + 281, f.jogo === 'mistborn' ? 'BOXES' : 'MARCOS', { tam: 5.6, peso: 'bold', cor: TINTA2 });
   s += texto(392, topo + 288, f.marcos || '', { tam: 11, peso: 'bold', ancora: 'end' });
   s += caixa(214, topo + 306, 190, 270, { c: 6 }) + rotulo(309, topo + 316, 'Anotações');
   s += bloco(220, topo + 320, 178, 250, quebrar(f.anotacoes || '', 178, 7), { tam: 7 })[0];

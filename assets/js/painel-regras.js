@@ -2,6 +2,8 @@
    painel-regras.js — busca no pacote de livros do jogador
    ========================================================================= */
 
+import { jogoAtual } from './sistema.js';
+import { fichaAtual } from './estado.js';
 import { pacoteAtual, buscar, livrosDoPacote, realcar, instalarPacote, removerPacote } from './pacote.js';
 import { esc, recado, ligarAcoes, icone, confirmar } from './ui.js';
 
@@ -14,6 +16,10 @@ const ATALHOS = [
   'Condições', 'Lesões', 'Descanso', 'Aumentando as Apostas', 'Ganhar Vantagem',
   'Cobertura', 'Queda', 'Armadura Fractal', 'Esferas', 'Grantormenta', 'Ideais',
 ];
+const ATALHOS_MISTBORN = [
+  'Condições', 'Lesões', 'Descanso', 'Aumentando as Apostas', 'Ganhar Vantagem',
+  'Cobertura', 'Queda', 'Metais', 'Queimar', 'Mente de metal', 'Exaurido', 'Armas de fogo', 'Kandra',
+];
 
 export function iniciarRegras(elemento) {
   raiz = elemento;
@@ -21,6 +27,7 @@ export function iniciarRegras(elemento) {
 }
 
 export function desenharRegras() {
+  fichaAtual();
   raiz.innerHTML = pacoteAtual() ? comPacote() : semPacote();
 }
 
@@ -66,10 +73,14 @@ function semPacote() {
 
 function comPacote() {
   const pacote = pacoteAtual();
+  const livros = livrosDoPacote();
+  if (livro && !livros.includes(livro)) livro = '';   // trocou de jogo
+  const paginas = pacote.paginas.filter((p) => livros.includes(p.livro)).length;
+  const mistborn = jogoAtual() === 'mistborn';
   const resultados = consulta.trim().length >= 2 ? buscar(consulta, { livro }) : null;
   return `
     <div class="painel__cabeca">
-      <div><h2>Regras</h2><p>${pacote.paginas.length} páginas dos seus livros, buscáveis.</p></div>
+      <div><h2>Regras</h2><p>${paginas} páginas ${mistborn ? 'do livro de Mistborn' : 'dos livros de Stormlight'}. A busca segue o jogo da ficha aberta.</p></div>
       <div class="painel__acoes">
         <button class="btn btn--pequeno btn--perigo" data-acao="remover-pacote">Remover pacote</button>
       </div>
@@ -103,7 +114,7 @@ const atalhos = () => `
     <div class="cartao__cabeca"><h3>Atalhos</h3></div>
     <div class="cartao__corpo">
       <div class="linha">
-        ${ATALHOS.map((a) => `<button type="button" class="etiqueta alternavel"
+        ${(jogoAtual() === 'mistborn' ? ATALHOS_MISTBORN : ATALHOS).map((a) => `<button type="button" class="etiqueta alternavel"
           data-acao="atalho" data-termo="${esc(a)}">${esc(a)}</button>`).join('')}
       </div>
     </div>

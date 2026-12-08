@@ -87,8 +87,10 @@ function resumoDaFicha(f) {
   const todas = [...PERICIAS, ...FLUXOS];
   const treinadas = todas.filter((p) => (p.reino === 'fluxo' ? f.fluxos?.[p.nome] : f.pericias?.[p.nome]) > 0);
   return {
-    nome: f.nome,
+    nome: f.nome, jogo: f.jogo || 'stormlight',
     ancestralidade: f.ancestralidade, cultura: f.cultura, trilhas: f.trilhas,
+    poderes: (f.poderes || []).map((x) => `${x.arte} de ${x.metal}${x.completo ? '' : ' (nascente)'}`).join(', '),
+    mentes: (f.mentes || []).map((m) => `${m.metal} ${m.cargas || 0} cargas`).join(', '),
     ordem: f.radiante ? f.ordem : '', nivel: f.nivel,
     vida: f.vida, vidaMax: vidaMaxima(f), foco: f.foco, focoMax: focoMaximo(f),
     investidura: f.investidura || 0,
@@ -110,6 +112,9 @@ const GATILHOS = [
   [/procur|examin|observ|vasculh|olho em volta/, 'Percepção'],
   [/curar|ferid|trato|tratar|atadura/, 'Medicina'],
   [/luz das tempestades|investidura|esfera/, 'Investidura'],
+  [/frasco|beb[oe] o metal|engul/, 'Beber o Frasco'],
+  [/queim|alomanc/, 'Alomancia'],
+  [/mente de metal|feruquem|guard[oa] (for[cç]a|peso|sa[uú]de|mem[oó]ria)/, 'Feruquemia'],
   [/fractal/, 'Fractal'],
   [/escal|pul[oa]|nado|nadar|corro|correr/, 'Atletismo'],
   [/esquiv/, 'Esquivar'],
@@ -674,13 +679,14 @@ function formularioComeco() {
       <div class="cartao__cabeca"><h3>Comecem a história</h3></div>
       <div class="cartao__corpo">
         <p>Quem começar, começa para todos na mesa. Esperem os amigos entrarem antes.</p>
+        <p class="campo__dica">Mundo: <strong>${fichaAtual()?.jogo === 'mistborn' ? 'Scadrial (Mistborn)' : 'Roshar (Stormlight)'}</strong>, o da sua ficha aberta. Para jogar no outro, abra uma ficha dele antes.</p>
         <label class="campo" style="margin-top:.8rem">
           <span class="campo__rotulo">Nome da campanha (opcional)</span>
           <input data-campo-mestre="titulo" maxlength="80" placeholder="Ex.: A Ponte Esquecida">
         </label>
         <label class="campo" style="margin-top:.8rem">
           <span class="campo__rotulo">Sobre o que é a história? (opcional)</span>
-          <textarea data-campo-mestre="premissa" rows="3" maxlength="1200" placeholder="Ex.: Uma caravana some nas Planícies Quebradas e o grupo é contratado para achá-la. Deixe em branco e o Mestre inventa."></textarea>
+          <textarea data-campo-mestre="premissa" rows="3" maxlength="1200" placeholder="${fichaAtual()?.jogo === 'mistborn' ? 'Ex.: Um nobre desaparece nas brumas de Luthadel e o bando é contratado para achá-lo.' : 'Ex.: Uma caravana some nas Planícies Quebradas e o grupo é contratado para achá-la.'} Deixe em branco e o Mestre inventa."></textarea>
         </label>
         <fieldset class="mestre__tons">
           <legend class="campo__rotulo">Clima</legend>
@@ -747,7 +753,7 @@ function ligar() {
     'mestre-comecar'() {
       const titulo = raiz.querySelector('[data-campo-mestre="titulo"]')?.value || '';
       const premissa = raiz.querySelector('[data-campo-mestre="premissa"]')?.value || '';
-      if (mandar({ tipo: 'campanha', titulo, premissa, tom: tomEscolhido })) {
+      if (mandar({ tipo: 'campanha', titulo, premissa, tom: tomEscolhido, jogo: fichaAtual()?.jogo || 'stormlight' })) {
         enviando = true;
         querNova = false;
         desenharMestre();

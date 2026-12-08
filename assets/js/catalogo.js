@@ -7,7 +7,7 @@
    ========================================================================= */
 
 import { pacoteAtual, normalizar, buscar } from './pacote.js';
-import { condicaoPorNome, ACOES_RADIANTE } from './sistema.js';
+import { condicaoPorNome, ACOES_RADIANTE, ehMistborn } from './sistema.js';
 import { conferirPreRequisitos } from './prerequisitos.js';
 import { esc, recado } from './ui.js';
 
@@ -80,6 +80,14 @@ export function abrirDescricaoDoTalento(nome, ficha) {
 function todosOsTalentos() {
   const p = pacoteAtual();
   if (!p?.talentos) return [];
+  if (p.talentos.artes) {   // Mistborn
+    return [
+      ...(p.talentos.heroicos || []).map((t) => ({ ...t, tipo: 'Trilha heroica' })),
+      ...(p.talentos.nascidos || []).map((t) => ({ ...t, tipo: 'Nascido do Metal' })),
+      ...(p.talentos.artes || []).map((t) => ({ ...t, tipo: 'Arte Metálica' })),
+      ...(p.talentos.cantor || []).map((t) => ({ ...t, tipo: 'Ancestralidade' })),
+    ];
+  }
   return [
     ...(p.talentos.heroicos || []).map((t) => ({ ...t, tipo: 'Trilha heroica' })),
     ...(p.talentos.radiantes || []).map((t) => ({ ...t, tipo: 'Ordem Radiante' })),
@@ -119,13 +127,13 @@ export function abrirDescricaoDaCondicao(nome) {
            para ler o texto do livro aqui.</p>`}`);
 }
 
-/** O texto de uma ação de Radiante. */
+/** O texto de uma ação de Radiante (ou Beber o Frasco, em Mistborn). */
 export function abrirDescricaoDaAcao(nome) {
   const acao = ACOES_RADIANTE.find((a) => a.nome === nome);
   if (!acao) return;
   janela(acao.nome, `
     <p class="talento__origem" style="margin-top:0">
-      <strong>${esc(acao.custo)}</strong> · Guia de Regras, página ${acao.pagina}
+      <strong>${esc(acao.custo)}</strong> · Guia de Regras${ehMistborn() ? ' de Mistborn' : ''}, página ${acao.pagina}
     </p>
     <p class="talento__texto">${esc(acao.texto)}</p>`);
 }
@@ -147,6 +155,14 @@ export function abrirCatalogoDeTalentos(ficha, aoEscolher) {
   }
 
   const grupos = [...new Set(talentos.map((t) => t.grupo).filter(Boolean))].sort();
+  const tipos = new Map();
+  for (const t of talentos) {
+    if (!t.grupo) continue;
+    const tipo = t.tipo || 'Outros';
+    if (!tipos.has(tipo)) tipos.set(tipo, new Set());
+    tipos.get(tipo).add(t.grupo);
+  }
+  const porTipo = [...tipos].map(([tipo, gs]) => [tipo, [...gs].sort()]);
   const estado = { busca: '', grupo: '', soDisponiveis: false };
 
   const dlg = document.createElement('dialog');
@@ -204,12 +220,22 @@ export function abrirCatalogoDeTalentos(ficha, aoEscolher) {
           <input type="search" data-busca value="${esc(estado.busca)}" autocomplete="off"
                  placeholder="Buscar por nome, efeito ou pré-requisito" aria-label="Buscar talento">
         </div>
+        ${grupos.length > 14 ? `
+        <label class="campo" style="margin-top:.6rem">
+          <span class="campo__rotulo">Mostrar</span>
+          <select data-grupo-lista>
+            <option value="">Todos os talentos</option>
+            ${porTipo.map(([tipo, gs]) => `<optgroup label="${esc(tipo)}">
+              ${gs.map((g) => `<option value="${esc(g)}" ${estado.grupo === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
+            </optgroup>`).join('')}
+          </select>
+        </label>` : `
         <div class="linha" style="margin-top:.6rem">
           <button type="button" class="etiqueta alternavel" data-grupo=""
             aria-pressed="${estado.grupo === ''}">Todos</button>
           ${grupos.map((g) => `<button type="button" class="etiqueta alternavel" data-grupo="${esc(g)}"
             aria-pressed="${estado.grupo === g}">${esc(g)}</button>`).join('')}
-        </div>
+        </div>`}
         <label class="linha" style="margin-top:.6rem;cursor:pointer;gap:.5rem;font-size:.88rem">
           <input type="checkbox" data-so-disponiveis ${estado.soDisponiveis ? 'checked' : ''}
                  style="width:17px;height:17px;min-height:auto;accent-color:var(--luz)">
@@ -252,6 +278,11 @@ export function abrirCatalogoDeTalentos(ficha, aoEscolher) {
         novo.focus();
         try { novo.setSelectionRange(posicao, posicao); } catch (e) {}
       }, 180);
+    }
+    if (ev.target.matches('[data-grupo-lista]')) {
+      estado.grupo = ev.target.value;
+      pintar();
+      dlg.querySelector('[data-grupo-lista]')?.focus();
     }
     if (ev.target.matches('[data-so-disponiveis]')) {
       estado.soDisponiveis = ev.target.checked;

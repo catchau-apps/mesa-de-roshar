@@ -101,7 +101,7 @@ async function pedirSenhaDaMesa() {
 function desenharSeletor() {
   const seletor = $('#seletor-ficha');
   seletor.innerHTML = ST.fichas
-    .map((f) => `<option value="${f.id}" ${f.id === ST.fichaAtiva ? 'selected' : ''}>${esc(f.nome)}</option>`)
+    .map((f) => `<option value="${f.id}" ${f.id === ST.fichaAtiva ? 'selected' : ''}>${esc(f.nome)}${f.jogo === 'mistborn' ? ' · Mistborn' : ''}</option>`)
     .join('');
 }
 
@@ -162,9 +162,9 @@ async function iniciar() {
     construtor() { $('#menu').close(); abrirConstrutor(); },
     retomar() { $('#menu').close(); abrirConstrutor({ retomar: true }); },
 
-    'ficha-branca'() {
+    'ficha-branca'(alvo) {
       $('#menu').close();
-      adicionarFicha(fichaNova('Novo personagem'));
+      adicionarFicha(fichaNova('Novo personagem', alvo.dataset.jogo));
       desenharSeletor();
       irPara('ficha');
     },

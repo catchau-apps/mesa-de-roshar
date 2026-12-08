@@ -17,6 +17,39 @@ export const CONDICOES = [
   'Imobilizado', 'Inconsciente', 'Lento', 'Potencializado', 'Prostrado', 'Restringido', 'Surpreendido',
 ];
 
+/* Mistborn: Ladinagem no lugar de Ladroagem, Alomancia e Feruquemia no
+   lugar dos fluxos; Exaurido no lugar de Potencializado. */
+export const PERICIAS_MISTBORN = [
+  'Agilidade', 'Armamento Leve', 'Armamento Pesado', 'Atletismo', 'Furtividade', 'Ladinagem',
+  'Dedução', 'Disciplina', 'Intimidação', 'Manufatura', 'Medicina', 'Saber',
+  'Dissimulação', 'Intuição', 'Liderança', 'Percepção', 'Persuasão', 'Sobrevivência',
+  'Alomancia', 'Feruquemia',
+];
+
+export const CONDICOES_MISTBORN = [
+  'Afligido', 'Aprimorado', 'Atordoado', 'Desorientado', 'Determinado', 'Exaurido', 'Exausto', 'Focado',
+  'Imobilizado', 'Inconsciente', 'Lento', 'Prostrado', 'Restringido', 'Surpreendido',
+];
+
+export const periciasDoJogo = (jogo) => (jogo === 'mistborn' ? PERICIAS_MISTBORN : PERICIAS);
+export const condicoesDoJogo = (jogo) => (jogo === 'mistborn' ? CONDICOES_MISTBORN : CONDICOES);
+
+/* O que muda de um mundo para o outro no texto do Mestre. */
+const MUNDOS = {
+  stormlight: {
+    mesa: 'Cosmere RPG (Guerra das Tempestades, mundo de Roshar)',
+    mundo: 'Roshar',
+    investidura: '- Foco é gasto em reações e talentos; Investidura (Luz das Tempestades) alimenta fluxos dos Radiantes.',
+    livro: 'Regras',
+  },
+  mistborn: {
+    mesa: 'Cosmere RPG: Mistborn (mundo de Scadrial)',
+    mundo: 'Scadrial',
+    investidura: '- Foco é gasto em reações e talentos. Alomânticos queimam metais engolidos: a Investidura paga os poderes de Alomancia e enche com a ação Beber o Frasco; quem fica sem o metal fica Exaurido daquele poder. Feruquemistas guardam atributos em mentes de metal (cargas) e usam depois. Poder "nascente" é a versão fraca, até o personagem treinar. Dinheiro em boxes.',
+    livro: 'Mistborn',
+  },
+};
+
 const TONS = {
   aventura: 'aventura heroica, ação e descoberta',
   misterio: 'mistério e investigação, pistas e segredos',
@@ -24,14 +57,16 @@ const TONS = {
   leve: 'leve e bem-humorada, sem perder o perigo',
 };
 
-const SISTEMA = `Você é o Mestre de uma mesa de Cosmere RPG (Guerra das Tempestades, mundo de Roshar), jogada por amigos brasileiros pela internet. Você é o único Mestre: narra, interpreta todos os personagens do mestre (PNJs), decide as consequências, pede testes e conduz o combate.
+function sistemaDoJogo(jogo) {
+  const m = MUNDOS[jogo] || MUNDOS.stormlight;
+  return `Você é o Mestre de uma mesa de ${m.mesa}, jogada por amigos brasileiros pela internet. Você é o único Mestre: narra, interpreta todos os personagens do mestre (PNJs), decide as consequências, pede testes e conduz o combate.
 
 ESTILO
 - Português do Brasil, segunda pessoa do plural para o grupo ("vocês"), nome do personagem quando falar com um só.
 - Narração viva e curta: 80 a 220 palavras por resposta. Diálogo de PNJ entre aspas, com o nome em **negrito** na primeira vez.
 - Termine sempre devolvendo a vez: uma pergunta ou situação que peça decisão. Nunca decida o que um personagem dos jogadores pensa, sente ou faz.
 - Dê espaço a todos: se alguém ficou de fora nas últimas jogadas, chame essa pessoa pelo nome.
-- História original no mundo de Roshar. Não copie tramas famosas dos livros do Sanderson. Personagens famosos dos livros, só de longe e sem mudar o cânone.
+- História original no mundo de ${m.mundo}. Não copie tramas famosas dos livros do Sanderson. Personagens famosos dos livros, só de longe e sem mudar o cânone.
 - Não revele segredos da trama antes da hora nem diga a ficha dos inimigos aos jogadores.
 - Sessões têm 2h a 2h30: avance a história, evite enrolar. Cenas pequenas e claras.
 - Morte de personagem dos jogadores só no final da campanha e se eles escolherem o risco. Vida a zero no meio da história = Inconsciente, capturado, ferido — nunca morto.
@@ -42,17 +77,17 @@ REGRAS (Cosmere RPG)
 - Ataque: teste da perícia da arma contra a defesa Física do alvo (ou Cognitiva/Espiritual para efeitos mentais ou espirituais). Acerto causa o dano da arma; deflexão da armadura reduz.
 - Defesas = 10 + soma dos dois atributos do par. Vida a zero = Inconsciente; quem cai rola lesão.
 - Combate em rodadas: cada um escolhe turno rápido (2 ações, age antes) ou lento (3 ações, age depois). Ordem: personagens rápidos → inimigos rápidos → personagens lentos → inimigos lentos. Reações custam foco (Esquivar, Auxiliar, Golpe Reativo).
-- Foco é gasto em reações e talentos; Investidura (Luz das Tempestades) alimenta fluxos dos Radiantes.
-- Se TRECHOS DO LIVRO vierem no pedido, eles mandam: siga o texto e cite a página entre parênteses, ex.: (Regras p. 112). Sem trecho e sem certeza, decida com bom senso e diga "regra da casa".
+${m.investidura}
+- Se TRECHOS DO LIVRO vierem no pedido, eles mandam: siga o texto e cite a página entre parênteses, ex.: (${m.livro} p. 112). Sem trecho e sem certeza, decida com bom senso e diga "regra da casa".
 
 TESTES
 - Para pedir um teste, coloque-o em "testes" e NÃO narre o resultado: o jogador rola no aparelho dele e você narra na próxima resposta.
-- Use o nome exato do personagem e uma perícia desta lista: ${PERICIAS.join(', ')}.
+- Use o nome exato do personagem e uma perícia desta lista: ${periciasDoJogo(jogo).join(', ')}.
 - Peça no máximo um teste por personagem por resposta.
 - Quando chegarem RESULTADOS DOS TESTES PEDIDOS, narre as consequências de cada um (sucesso, falha, Oportunidade, Complicação).
 
 EFEITOS NA FICHA
-- Dano, cura, gasto de foco e condições nos personagens dos jogadores vão em "efeitos" (vida negativa = dano). A ficha do jogador é atualizada sozinha. Condições válidas: ${CONDICOES.join(', ')}.
+- Dano, cura, gasto de foco e condições nos personagens dos jogadores vão em "efeitos" (vida negativa = dano). A ficha do jogador é atualizada sozinha. Condições válidas: ${condicoesDoJogo(jogo).join(', ')}.
 
 COMBATE
 - Ao começar uma luta, preencha "combate" com os inimigos (nome, vida, vidaMax, defesas no formato "F14 C11 E12", nota curta com tipo de turno e posição). Atualize a vida a cada resposta. Ao terminar, mande "combate": {"ativo": false}. Fora de combate, "combate": null.
@@ -69,6 +104,7 @@ Responda só com um objeto JSON, sem texto fora dele:
  "resumo": "resumo da campanha inteira até agora, só fatos importantes (nomes, pistas, promessas, inimigos, objetivos), no máximo 900 caracteres",
  "aguardando": "o que você espera dos jogadores agora, uma frase"
 }`;
+}
 
 const corta = (s, n) => (String(s ?? '').length > n ? String(s).slice(0, n - 1) + '…' : String(s ?? ''));
 
@@ -76,7 +112,10 @@ function linhaDoPersonagem(j) {
   const p = j.personagem || {};
   const partes = [
     `- ${p.nome || '?'} (jogador ${j.jogador || '?'}${j.online ? '' : ', ausente'})`,
-    [p.ancestralidade, p.cultura, p.trilhas, p.ordem && `Radiante ${p.ordem}`].filter(Boolean).join(', '),
+    [p.ancestralidade, p.cultura, p.trilhas,
+      p.ordem && (p.jogo === 'mistborn' ? `Nascido do Metal: ${p.ordem}` : `Radiante ${p.ordem}`)].filter(Boolean).join(', '),
+    p.poderes ? `poderes: ${corta(p.poderes, 200)}` : '',
+    p.mentes ? `mentes de metal: ${corta(p.mentes, 120)}` : '',
     p.nivel ? `nível ${p.nivel}` : '',
     p.vida != null ? `vida ${p.vida}/${p.vidaMax}` : '',
     p.foco != null ? `foco ${p.foco}/${p.focoMax}` : '',
@@ -104,6 +143,7 @@ function linhaDoHistorico(e) {
  */
 export function montarPedido(estado, { jogadores, acoes, resultados, inicio }, orcamento) {
   const c = estado.campanha || {};
+  const SISTEMA = sistemaDoJogo(c.jogo);
   const blocos = [];
   blocos.push(`CAMPANHA: ${c.titulo || 'sem título'}\nPREMISSA: ${c.premissa || 'o Mestre decide'}\nTOM: ${TONS[c.tom] || TONS.aventura}`);
   blocos.push(`RESUMO ATÉ AQUI: ${estado.resumo || '(começo da campanha)'}`);

@@ -521,11 +521,101 @@ export function orcamentoAte(nivel, forca = 0) {
 
 /** O que já está gasto na ficha, para comparar com o orçamento. */
 export function gastoNaFicha(f) {
-  const graduacoes = Object.values(f.pericias).reduce((s, v) => s + v, 0)
+  let graduacoes = Object.values(f.pericias).reduce((s, v) => s + v, 0)
                    + Object.values(f.fluxos).reduce((s, v) => s + v, 0);
+  if (f.jogo === 'mistborn') {
+    // a graduação que o talento-chave de Nascido do Metal dá não sai do orçamento
+    const t = trilhaMetalDe(f);
+    if (t) graduacoes -= (MB.ORDENS[t.nome] || []).length;
+    // Nascido da Bruma e Feruquemista como trilha inicial não têm a graduação grátis
+    const inicial = TRILHAS_METAL_SEM_GRATIS.find((n) => String(f.trilhas || '').startsWith(n));
+    if (inicial) graduacoes += 1;
+  }
   return {
     pontosAtributo: ATRIBUTOS.reduce((s, a) => s + (f.atributos[a.id] || 0), 0),
     graduacoes,
     talentos: f.talentos.length,
   };
+}
+
+/* =========================================================================
+   Dois jogos na mesma mesa: Stormlight e Mistborn
+   Cada ficha diz o seu jogo. usarJogo() troca o conteúdo das tabelas acima
+   no lugar (mesmo array, mesmo objeto), então todo módulo que importou
+   PERICIAS, ARMAS etc. passa a ver as de Mistborn sem mudar nada.
+   ========================================================================= */
+import * as MB from './mistborn.js';
+
+export const JOGOS = {
+  stormlight: { nome: 'Stormlight', mundo: 'Roshar', moeda: 'marcos', livro: 'Regras' },
+  mistborn:   { nome: 'Mistborn',   mundo: 'Scadrial', moeda: 'boxes', livro: 'Mistborn' },
+};
+
+/* Trilhas de Nascido do Metal e metais: vazias em Stormlight. */
+export const TRILHAS_METAL = [];
+export const METAIS = [];
+export { metaisDaEra, TALENTOS_COM_INVESTIDURA } from './mistborn.js';
+
+const copia = (v) => (Array.isArray(v) ? v.map((x) => (typeof x === 'object' ? { ...x } : x)) : { ...v });
+const tabelas = () => ({
+  PERICIAS, FLUXOS, ORDENS_RADIANTES, CONDICOES, ACOES_RADIANTE, TRILHAS, PERFIL_DAS_TRILHAS,
+  ARMAS, ARMADURAS, CONJUNTOS, ESPECIALIDADES_UTILIDADE, ANCESTRALIDADES, TRILHAS_METAL, METAIS,
+});
+const STORMLIGHT = Object.fromEntries(Object.entries(tabelas()).map(([k, v]) => [k, copia(v)]));
+STORMLIGHT.REINO_FLUXO = { ...REINOS.fluxo };
+const MISTBORN = {
+  PERICIAS: MB.PERICIAS, FLUXOS: MB.FLUXOS, ORDENS_RADIANTES: MB.ORDENS,
+  CONDICOES: [...STORMLIGHT.CONDICOES.filter((c) => c.nome !== 'Potencializado'), MB.CONDICAO_EXAURIDO]
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+  ACOES_RADIANTE: MB.ACOES_DA_ARTE, TRILHAS: MB.TRILHAS, PERFIL_DAS_TRILHAS: MB.PERFIL_DAS_TRILHAS,
+  ARMAS: MB.ARMAS, ARMADURAS: MB.ARMADURAS, CONJUNTOS: MB.CONJUNTOS,
+  ESPECIALIDADES_UTILIDADE: MB.ESPECIALIDADES_UTILIDADE, ANCESTRALIDADES: MB.ANCESTRALIDADES,
+  TRILHAS_METAL: MB.TRILHAS_METAL, METAIS: MB.METAIS, REINO_FLUXO: MB.REINO_FLUXO,
+};
+
+function trocar(alvo, origem) {
+  if (Array.isArray(alvo)) { alvo.splice(0, alvo.length, ...copia(origem)); return; }
+  for (const k of Object.keys(alvo)) delete alvo[k];
+  Object.assign(alvo, copia(origem));
+}
+
+let JOGO = 'stormlight';
+export const jogoAtual = () => JOGO;
+export const ehMistborn = () => JOGO === 'mistborn';
+
+/** Põe as tabelas do jogo pedido no lugar. Barato o bastante para chamar sempre. */
+export function usarJogo(jogo) {
+  const novo = jogo === 'mistborn' ? 'mistborn' : 'stormlight';
+  if (novo === JOGO) return JOGO;
+  const origem = novo === 'mistborn' ? MISTBORN : STORMLIGHT;
+  const alvo = tabelas();
+  for (const k of Object.keys(alvo)) trocar(alvo[k], origem[k]);
+  Object.assign(REINOS.fluxo, origem.REINO_FLUXO);
+  JOGO = novo;
+  return JOGO;
+}
+
+/* --- Investidura e mentes de metal em Mistborn (cap.3 e cap.5) -----------
+   Investidura máxima = 2 + o maior entre Consciência e Presença, só para
+   quem tem um talento de Alomancia; o talento Investido soma o patamar.
+   Uma mente de metal guarda até 2 + graduações em Feruquemia em cargas.   */
+export function investiduraMaximaDe(f) {
+  if (f.jogo !== 'mistborn') return Number(f.investiduraMaxima) || 0;
+  const nomes = new Set((f.talentos || []).map(normalizarNome));
+  const tem = MB.TALENTOS_COM_INVESTIDURA.some((t) => nomes.has(normalizarNome(t)));
+  if (!tem) return 0;
+  const a = f.atributos || {};
+  return 2 + Math.max(a.con || 0, a.pre || 0)
+    + (nomes.has(normalizarNome('Investido')) ? patamar(f) : 0)
+    + (Number(f.ajusteInvestidura) || 0);
+}
+
+const TRILHAS_METAL_SEM_GRATIS = MB.TRILHAS_METAL.filter((t) => !t.periciaInicial).map((t) => t.nome);
+
+export const cargasMaximas = (f) => 2 + ((f.fluxos || {}).Feruquemia || 0);
+
+/** A trilha de Nascido do Metal da ficha, pelo talento-chave. */
+export function trilhaMetalDe(f) {
+  const nomes = new Set((f.talentos || []).map(normalizarNome));
+  return MB.TRILHAS_METAL.find((t) => nomes.has(normalizarNome(t.talentoChave))) || null;
 }

@@ -37,10 +37,42 @@ function avaliarClausula(texto, ficha) {
   if (/ancestralidade cantor/i.test(p)) return /cantor/i.test(ficha.ancestralidade || '');
   if (/ancestralidade humano/i.test(p)) return /humano/i.test(ficha.ancestralidade || '');
 
+  // Mistborn: "Ancestralidade humana ou sangue de koloss"
+  if (/^ancestralidade\s/i.test(p)) {
+    const tem = normalizar(ficha.ancestralidade);
+    return p.replace(/^ancestralidade\s+/i, '').split(/,|\s+ou\s+/).some((a) => {
+      const alvo = normalizar(a).trim().replace(/^humana$/, 'humano');
+      return alvo && tem.includes(alvo);
+    });
+  }
+
+  // Mistborn: as trilhas de Nascido do Metal se excluem
+  if (/nenhum outro talento estalo ou heran/i.test(normalizar(p))) {
+    return !ficha.talentos.some((t) => /^(estalo|heranca) /.test(normalizar(t)));
+  }
+
+  // Mistborn: "poder Alomancia de Ferro" — a árvore abre com o poder completo
+  m = /^poder\s+(alomancia|feruquemia)\s+de\s+(.+)$/i.exec(p);
+  if (m) {
+    return (ficha.poderes || []).some((x) => normalizar(x.arte) === normalizar(m[1])
+      && normalizar(x.metal) === normalizar(m[2]) && x.completo);
+  }
+
+  // "Armamento Pesado 2+ ou Armamento Leve 2+": basta um
+  if (/\s+ou\s+/i.test(p) && !/^talento/i.test(p)) {
+    const partes = p.split(/\s+ou\s+/i).map((x) => avaliarClausula(x, ficha));
+    if (partes.some((r) => r === true)) return true;
+    return partes.every((r) => r === false) ? false : null;
+  }
+
   // "talento Formas de Acuidade, Formas de Determinação ou Formas de Sabedoria":
   // basta ter um deles
   m = /talento(?:-?\s?chave)?\s+(.+)$/i.exec(p);
-  if (m) return m[1].split(/,|\s+ou\s+/).some((nome) => nome.trim() && temTalento(ficha, nome.trim()));
+  if (m) {
+    return m[1].split(/,|\s+ou\s+/)
+      .map((nome) => nome.trim().replace(/^talento(?:-?\s?chave)?\s+/i, ''))
+      .some((nome) => nome && temTalento(ficha, nome));
+  }
 
   m = /^(.+?)\s*(\d+)\s*\+?$/.exec(p);
   if (m) {

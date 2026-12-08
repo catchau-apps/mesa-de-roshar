@@ -13,7 +13,8 @@ import {
   PERFIL_DAS_TRILHAS, PAPEL_DOS_ATRIBUTOS, ARMAS, ARMADURAS, CONJUNTOS, ESPECIALIDADES_UTILIDADE,
   EFEITOS_DE_TALENTO, efeitosDosTalentos, rolarMarcos,
   vidaMaxima, focoMaximo, defesaFisica, defesaCognitiva, defesaEspiritual,
-  movimento, dadoRecuperacao, sentidos, levantamento, modificador,
+  movimento, dadoRecuperacao, sentidos, levantamento, modificador, investiduraMaximaDe,
+  usarJogo, jogoAtual, JOGOS, TRILHAS_METAL, ORDENS_RADIANTES, metaisDaEra,
 } from './sistema.js';
 import { ST, salvar, fichaNova, adicionarFicha } from './estado.js';
 import { pacoteAtual, normalizar } from './pacote.js';
@@ -46,6 +47,7 @@ export const temRascunho = () => !!ST.rascunho;
 
 function rascunhoNovo() {
   return {
+    jogo: jogoAtual(), era: 1, poderes: [],      // Mistborn: era e poderes escolhidos na trilha
     nome: '', jogador: '', ancestralidade: '', culturas: [], trilha: '',
     atributos: { for: 0, vel: 0, int: 0, von: 0, con: 0, pre: 0 },
     pericias: {}, especialidadesExtras: [], talentos: [],
@@ -63,6 +65,8 @@ function migrar(r) {
   if (typeof novo.objetivos === 'string') novo.objetivos = [novo.objetivos, ''];
   if (!Array.isArray(novo.armas)) novo.armas = [];
   if (!Array.isArray(novo.especialidadesExtras)) novo.especialidadesExtras = [];
+  if (!Array.isArray(novo.poderes)) novo.poderes = [];
+  novo.jogo ||= 'stormlight';
   return novo;
 }
 
@@ -70,6 +74,7 @@ export function abrirConstrutor({ retomar = false } = {}) {
   rascunho = retomar && ST.rascunho ? migrar(ST.rascunho) : rascunhoNovo();
   passo = retomar ? Math.min(rascunho.passo || 0, PASSOS.length - 1) : 0;
   ST.rascunho = rascunho;
+  usarJogo(rascunho.jogo);
   salvar();
   raiz.hidden = false;
   document.body.style.overflow = 'hidden';
@@ -119,12 +124,34 @@ function esconder() {
 /* ========================================================================
    O rascunho como ficha
    ======================================================================== */
-const trilhaAtual = () => TRILHAS.find((t) => t.nome === rascunho.trilha) || null;
+const mistborn = () => rascunho.jogo === 'mistborn';
+const trilhaAtual = () => TRILHAS.find((t) => t.nome === rascunho.trilha)
+  || TRILHAS_METAL.find((t) => t.nome === rascunho.trilha) || null;
+/** Trilha de Nascido do Metal (Mistborn) em vez de trilha heroica. */
+const trilhaDeMetal = () => TRILHAS_METAL.find((t) => t.nome === rascunho.trilha) || null;
 const cantor = () => rascunho.ancestralidade === 'Cantor';
+
+/* Talentos que a ancestralidade já dá no nível 1. Em Mistborn, só o humano
+   escolhe um talento bônus; kandra e sangue de koloss recebem os seus. */
+function talentosDaAncestralidade() {
+  if (!mistborn()) return cantor() ? ['Mudar Forma'] : [];
+  if (rascunho.ancestralidade === 'Kandra') return ['Forma Natural', 'Disfarce Kandra'];
+  if (rascunho.ancestralidade === 'Sangue de Koloss') return ['Estamina Koloss'];
+  return [];
+}
+const escolheBonus = () => !mistborn() || rascunho.ancestralidade === 'Humano';
+
+/** Quais poderes a trilha de Nascido do Metal pede para escolher. */
+function poderesParaEscolher() {
+  const t = trilhaDeMetal();
+  if (!t || t.poderes === 'todos') return [];
+  return t.arte === 'ambas' ? ['Alomancia', 'Feruquemia'] : [t.arte];
+}
 
 function todosOsTalentos() {
   const p = pacoteAtual();
-  return p ? [...p.talentos.heroicos, ...p.talentos.cantor] : [];
+  if (!p) return [];
+  return [...p.talentos.heroicos, ...p.talentos.cantor, ...(mistborn() ? p.talentos.radiantes || [] : [])];
 }
 const talentoPorNome = (nome) => todosOsTalentos().find((t) => normalizar(t.nome) === normalizar(nome));
 
@@ -158,7 +185,7 @@ function equipamentoDoConjunto() {
 
 /** O rascunho no formato de ficha, para as fórmulas e a folha. */
 function fichaDoRascunho() {
-  const f = fichaNova(rascunho.nome.trim() || 'Sem nome');
+  const f = fichaNova(rascunho.nome.trim() || 'Sem nome', rascunho.jogo);
   const t = trilhaAtual();
   f.jogador = rascunho.jogador || '';
   f.ancestralidade = rascunho.ancestralidade;
@@ -166,7 +193,7 @@ function fichaDoRascunho() {
   f.trilhas = t ? t.nome : '';
   ATRIBUTOS.forEach((a) => { f.atributos[a.id] = rascunho.atributos[a.id] || 0; });
   PERICIAS.forEach((p) => { f.pericias[p.nome] = rascunho.pericias[p.nome] || 0; });
-  f.talentos = [...rascunho.talentos];
+  f.talentos = [...new Set([...talentosFixos(), ...rascunho.talentos])];   // o talento-chave já conta nas contas
 
   const conjunto = CONJUNTOS[rascunho.conjunto];
   const especialidades = [
@@ -177,7 +204,7 @@ function fichaDoRascunho() {
   ];
   f.especialidades = [...new Set(especialidades.filter(Boolean))];
 
-  f.armas = rascunho.armas.filter(Boolean).map(armaDaFicha);
+  f.armas = [...(conjunto?.fixas || []), ...rascunho.armas.filter(Boolean)].map(armaDaFicha);
   const armadura = armaduraDoConjunto();
   f.armadura = armadura ? armadura.nome : '';
   f.deflexao = armadura ? armadura.deflexao : 0;
@@ -193,7 +220,37 @@ function fichaDoRascunho() {
   f.conexoes = [conjunto?.conexao, rascunho.conexoes].filter(Boolean).join('\n');
   f.aparencia = rascunho.aparencia;
   f.anotacoes = rascunho.anotacoes;
+  if (mistborn()) poderesNaFicha(f);
   return f;
+}
+
+/* Mistborn: era, trilha de Nascido do Metal, perícias Investidas e poderes.
+   Os poderes começam nascentes (cap.5), menos o Atium de Alomancia. Fugitivo
+   e Guardador já cumpriram o objetivo de treino da sua arte (cap.7). */
+function poderesNaFicha(f) {
+  f.era = Number(rascunho.era) || 1;
+  const t = trilhaDeMetal();
+  if (!t) return;
+  f.radiante = true;
+  f.ordem = t.nome;
+  // 1 graduação do talento-chave; Brumoso e Ferumoso somam a graduação grátis
+  // da trilha inicial na mesma perícia (cap.5)
+  (ORDENS_RADIANTES[t.nome] || []).forEach((nome) => {
+    f.fluxos[nome] = Math.max(1 + (t.periciaInicial === nome ? 1 : 0), f.fluxos[nome] || 0);
+  });
+  const escolhidos = t.poderes === 'todos'
+    ? metaisDaEra(f.era).map((m) => ({ arte: t.arte, metal: m.metal }))
+    : rascunho.poderes.filter((x) => x.metal);
+  const treinou = (arte) => (rascunho.conjunto === 'Fugitivo' && arte === 'Alomancia')
+    || (rascunho.conjunto === 'Guardador' && arte === 'Feruquemia');
+  f.poderes = escolhidos.map((x) => ({
+    arte: x.arte, metal: x.metal,
+    completo: (x.arte === 'Alomancia' && x.metal === 'Atium') || treinou(x.arte),
+  }));
+  if (rascunho.conjunto === 'Guardador' && t.poderes !== 'todos') {
+    f.mentes = f.poderes.filter((x) => x.arte === 'Feruquemia').map((x) => ({ metal: x.metal, cargas: 0 }));
+  }
+  f.investidura = f.investiduraMaxima = investiduraMaximaDe(f);
 }
 
 /* ========================================================================
@@ -206,7 +263,8 @@ function pesosDasPericias() {
   const t = trilhaAtual();
   const pesos = Object.fromEntries(PERICIAS.map((p) => [p.nome, 0]));
   if (!t) return pesos;
-  const arvore = (pacoteAtual()?.talentos?.heroicos || []).filter((x) => x.grupo === t.nome);
+  const p = pacoteAtual()?.talentos || {};
+  const arvore = (trilhaDeMetal() ? p.nascidos || [] : p.heroicos || []).filter((x) => x.grupo === t.nome);
   for (const talento of arvore) {
     for (const p of PERICIAS) {
       if (new RegExp(`${p.nome}\\s*\\+?\\d`, 'i').test(talento.preRequisitos || '')) pesos[p.nome] += 1;
@@ -214,8 +272,8 @@ function pesosDasPericias() {
   }
   // o perfil entra sempre: a árvore quase não cita a perícia de arma do
   // Guerreiro nos pré-requisitos, mas é com ela que ele ataca
-  PERFIL_DAS_TRILHAS[t.nome].pericias.forEach((nome, i) => { pesos[nome] += 6 - i; });
-  pesos[t.periciaInicial] += 4;
+  (PERFIL_DAS_TRILHAS[t.nome]?.pericias || []).forEach((nome, i) => { pesos[nome] += 6 - i; });
+  if (t.periciaInicial in pesos) pesos[t.periciaInicial] += 4;
   return pesos;
 }
 
@@ -223,6 +281,15 @@ function pesosDosAtributos() {
   const pp = pesosDasPericias();
   const pesos = Object.fromEntries(ATRIBUTOS.map((a) => [a.id, 0]));
   PERICIAS.forEach((p) => { pesos[p.atributo] += pp[p.nome]; });
+  // Nascido do Metal: a Arte usa Vontade (Alomancia) ou Intelecto (Feruquemia),
+  // e a Investidura sai do maior entre Consciência e Presença
+  const t = trilhaDeMetal();
+  if (t) {
+    const artes = ORDENS_RADIANTES[t.nome] || [];
+    if (artes.includes('Alomancia')) pesos.von += 30;
+    if (artes.includes('Feruquemia')) pesos.int += 30;
+    if (t.investidura) { pesos.con += 14; pesos.pre += 12; }
+  }
   return pesos;
 }
 
@@ -249,9 +316,10 @@ function sugerirPericias() {
   const pesos = pesosDasPericias();
   // o peso cresce com o atributo: a sugestão aproveita onde o personagem já é bom
   const nota = (p) => pesos[p.nome] * (1 + (rascunho.atributos[p.atributo] || 0) / 3);
-  rascunho.pericias = { [t.periciaInicial]: 2 };       // 1 grátis + 1 graduação
+  const temGratis = PERICIAS.some((p) => p.nome === t.periciaInicial);
+  rascunho.pericias = temGratis ? { [t.periciaInicial]: 2 } : {};   // 1 grátis + 1 graduação
   PERICIAS.filter((p) => p.nome !== t.periciaInicial)
-    .sort((a, b) => nota(b) - nota(a)).slice(0, 3)
+    .sort((a, b) => nota(b) - nota(a)).slice(0, temGratis ? 3 : 4)
     .forEach((p) => { rascunho.pericias[p.nome] = 1; });
 }
 
@@ -271,7 +339,7 @@ function graduacoesSobrando() {
 const especialidadesPorIntelecto = () => rascunho.atributos.int || 0;
 const talentosFixos = () => {
   const t = trilhaAtual();
-  return [t?.talentoChave, ...(cantor() ? ['Mudar Forma'] : [])].filter(Boolean);
+  return [t?.talentoChave, ...talentosDaAncestralidade()].filter(Boolean);
 };
 const talentoEscolhido = () => rascunho.talentos.find((n) => !talentosFixos().includes(n)) || '';
 
@@ -280,7 +348,12 @@ const PASSOS = [
   { titulo: 'Origens', desenhar: pOrigens,
     falta: () => [!rascunho.nome.trim() && 'o nome', !rascunho.ancestralidade && 'a ancestralidade',
       !rascunho.culturas.length && 'pelo menos uma cultura'].filter(Boolean) },
-  { titulo: 'Trilha', desenhar: pTrilha, falta: () => (rascunho.trilha ? [] : ['escolher a trilha']) },
+  { titulo: 'Trilha', desenhar: pTrilha,
+    falta: () => {
+      if (!rascunho.trilha) return ['escolher a trilha'];
+      const faltam = poderesParaEscolher().filter((arte) => !rascunho.poderes.some((x) => x.arte === arte && x.metal));
+      return faltam.map((arte) => `escolher o poder de ${arte}`);
+    } },
   { titulo: 'Atributos', desenhar: pAtributos,
     falta: () => (pontosSobrando() ? [`distribuir ${pontosSobrando()} ponto${pontosSobrando() > 1 ? 's' : ''}`] : []) },
   { titulo: 'Perícias', desenhar: pPericias,
@@ -289,7 +362,8 @@ const PASSOS = [
       const e = especialidadesPorIntelecto() - rascunho.especialidadesExtras.length;
       return [g > 0 && `${g} graduaç${g > 1 ? 'ões' : 'ão'}`, e > 0 && `${e} especialidade${e > 1 ? 's' : ''}`].filter(Boolean);
     } },
-  { titulo: 'Talentos', desenhar: pTalentos, falta: () => (talentoEscolhido() ? [] : [cantor() ? 'escolher as formas iniciais' : 'escolher o talento bônus']) },
+  { titulo: 'Talentos', desenhar: pTalentos,
+    falta: () => (talentoEscolhido() || !escolheBonus() ? [] : [cantor() ? 'escolher as formas iniciais' : 'escolher o talento bônus']) },
   { titulo: 'Equipamento', desenhar: pEquipamento,
     falta: () => {
       if (!rascunho.conjunto) return ['escolher um conjunto'];
@@ -303,6 +377,7 @@ const PASSOS = [
 
 /* ------------------------------------------------------------- desenho */
 function desenhar({ novoPasso = false } = {}) {
+  usarJogo(rascunho.jogo);
   const p = PASSOS[passo];
   titulo.textContent = p.titulo;
   contagem.textContent = `Passo ${passo + 1} de ${PASSOS.length}`;
@@ -353,9 +428,14 @@ function rodapeDoPasso(falta) {
 
 const juntarLista = (itens) => (itens.length < 2 ? itens.join('') : `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`);
 
-const cabecaDoPasso = (nome, explicacao, pagina) => `
+/* A página de cada passo no Guia de Regras de Mistborn (cap.1), na ordem dos passos. */
+const PAGINAS_MISTBORN = [18, 18, 20, 21, 23, 23, 23, 26];
+const cabecaDoPasso = (nome, explicacao, pagina) => {
+  const pg = mistborn() ? PAGINAS_MISTBORN[passo] : pagina;
+  return `
   <h2 class="criacao__titulo" tabindex="-1">${esc(nome)}</h2>
-  <p class="criacao__explica">${explicacao}${pagina ? ` <span class="criacao__pagina">Guia de Regras, p.${pagina}</span>` : ''}</p>`;
+  <p class="criacao__explica">${explicacao}${pg ? ` <span class="criacao__pagina">Guia de Regras${mistborn() ? ' de Mistborn' : ''}, p.${pg}</span>` : ''}</p>`;
+};
 
 /* Resumo ao vivo: o número que mudou com o último toque pisca. */
 function resumoAoVivo(f, { compacto = false } = {}) {
@@ -365,6 +445,7 @@ function resumoAoVivo(f, { compacto = false } = {}) {
     'Movimento': movimento(f.atributos.vel), 'Recuperação': dadoRecuperacao(f.atributos.von),
     'Sentidos': sentidos(f.atributos.con), 'Levantamento': levantamento(f.atributos.for),
   };
+  if (mistborn() && investiduraMaximaDe(f) > 0) valores.Investidura = investiduraMaximaDe(f);
   if (compacto) ['Sentidos', 'Levantamento'].forEach((k) => delete valores[k]);
   const html = Object.entries(valores).map(([nome, valor]) => {
     const mudou = ultimosValores[nome] !== undefined && ultimosValores[nome] !== valor;
@@ -378,18 +459,50 @@ function resumoAoVivo(f, { compacto = false } = {}) {
 function pOrigens() {
   const culturas = pacoteAtual()?.culturas || [];
   const nomesSugeridos = culturas.filter((c) => rascunho.culturas.includes(c.nome)).flatMap((c) => c.nomes || []);
+  const textoAncestralidade = {
+    Humano: mistborn()
+      ? 'Ganha um talento bônus de uma trilha heroica: outro da sua trilha inicial ou o talento-chave de outra.'
+      : 'Ganha um talento bônus: outro da sua trilha inicial ou o talento-chave de outra trilha.',
+    Cantor: 'Muda de forma com esprenos nas grantormentas: ganha Mudar Forma e escolhe um par de formas iniciais.',
+    Kandra: 'Muda de forma usando ossos de outros. Ganha Forma Natural e Disfarce Kandra. Não pode ser Nascido do Metal.',
+    'Sangue de Koloss': 'Descende dos koloss: grande e resistente. Ganha Estamina Koloss.',
+  };
   return `
-    ${cabecaDoPasso('Quem é você?', 'Ancestralidade é a espécie (humano ou cantor). Cultura é onde você cresceu: cada uma vira uma especialidade e dá as línguas que você fala.', 16)}
+    <h2 class="criacao__titulo" tabindex="-1">Qual jogo?</h2>
+    <p class="criacao__explica">Cada personagem é de um mundo. Dá para ter fichas dos dois jogos no mesmo aparelho.</p>
+    <div class="escolhas escolhas--duas">
+      ${Object.entries(JOGOS).map(([id, j]) => `
+        <button type="button" class="escolha" data-acao="jogo" data-valor="${id}" aria-pressed="${rascunho.jogo === id}">
+          <span class="escolha__titulo">${esc(j.nome)} <span class="escolha__fonte">${esc(j.mundo)}</span></span>
+          <span class="escolha__texto">${id === 'mistborn'
+            ? 'Alomancia, Feruquemia e brumas. Trilhas de Nascido do Metal no lugar dos Radiantes.'
+            : 'Grantormentas, esprenos e Cavaleiros Radiantes.'}</span>
+        </button>`).join('')}
+    </div>
+    ${mistborn() ? `
+      <h3 class="criacao__sub">Era</h3>
+      <div class="escolhas escolhas--duas">
+        ${[[1, 'Era 1: o Império Final', 'Skaa, nobres e o Senhor Soberano. Sem armas de fogo.'],
+           [2, 'Era 2: Elendel', 'Ferrovias, revólveres e rifles. Metais novos, como cromo e nicrosil.']].map(([n, nome, texto]) => `
+          <button type="button" class="escolha" data-acao="era" data-valor="${n}" aria-pressed="${Number(rascunho.era) === n}">
+            <span class="escolha__titulo">${nome}</span>
+            <span class="escolha__texto">${texto}</span>
+          </button>`).join('')}
+      </div>` : ''}
+
+    <h2 class="criacao__titulo" style="margin-top:1.4rem">Quem é você?</h2>
+    <p class="criacao__explica">${mistborn()
+      ? 'Ancestralidade é a espécie (humano, kandra ou sangue de koloss). Cultura é onde você cresceu: cada uma vira uma especialidade.'
+      : 'Ancestralidade é a espécie (humano ou cantor). Cultura é onde você cresceu: cada uma vira uma especialidade e dá as línguas que você fala.'}
+      <span class="criacao__pagina">Guia de Regras${mistborn() ? ' de Mistborn, p.18' : ', p.16'}</span></p>
 
     <h3 class="criacao__sub">Ancestralidade</h3>
-    <div class="escolhas escolhas--duas">
+    <div class="escolhas ${ANCESTRALIDADES.length > 2 ? '' : 'escolhas--duas'}">
       ${ANCESTRALIDADES.map((a) => `
         <button type="button" class="escolha" data-acao="ancestralidade" data-valor="${esc(a)}"
           aria-pressed="${rascunho.ancestralidade === a}">
           <span class="escolha__titulo">${esc(a)}</span>
-          <span class="escolha__texto">${a === 'Humano'
-            ? 'Ganha um talento bônus: outro da sua trilha inicial ou o talento-chave de outra trilha.'
-            : 'Muda de forma com esprenos nas grantormentas: ganha Mudar Forma e escolhe um par de formas iniciais.'}</span>
+          <span class="escolha__texto">${esc(textoAncestralidade[a] || '')}</span>
         </button>`).join('')}
     </div>
 
@@ -400,14 +513,14 @@ function pOrigens() {
         ${culturas.map((c) => `
           <div class="cultura" data-escolhida="${rascunho.culturas.includes(c.nome)}">
             <button type="button" class="cultura__botao" data-acao="cultura" data-valor="${esc(c.nome)}"
-              aria-pressed="${rascunho.culturas.includes(c.nome)}">${esc(c.nome)}</button>
+              aria-pressed="${rascunho.culturas.includes(c.nome)}">${esc(c.nome)}${c.era ? ` <small style="white-space:nowrap">era ${esc(c.era)}</small>` : ''}</button>
             ${(c.resumo || c.descricao) ? `<details class="cultura__detalhe"><summary>ler</summary>
               ${c.resumo ? `<p>${esc(c.resumo)}</p>` : ''}${c.descricao ? `<p>${esc(c.descricao)}</p>` : ''}</details>` : ''}
           </div>`).join('')}
       </div>`
     : `<div class="linha">
         <label class="so-leitor-de-tela" for="nova-cultura">Nova cultura</label>
-        <input id="nova-cultura" data-nova-cultura placeholder="Ex.: Alethiana" style="flex:1;min-width:170px">
+        <input id="nova-cultura" data-nova-cultura placeholder="${mistborn() ? 'Ex.: Skaa' : 'Ex.: Alethiana'}" style="flex:1;min-width:170px">
         <button class="btn btn--pequeno" data-acao="cultura-manual">Adicionar</button>
        </div>
        <p class="campo__dica">Digite a senha da mesa (aba Regras) para ver a lista do livro.</p>
@@ -435,7 +548,10 @@ function pOrigens() {
 function pTrilha() {
   const nomeAtr = (id) => ATRIBUTOS.find((a) => a.id === id).nome;
   return `
-    ${cabecaDoPasso('Trilha inicial', 'É o seu “ofício” no começo: dá uma graduação grátis numa perícia e o primeiro talento. Mais tarde dá para seguir outras trilhas ou virar Radiante.', 17)}
+    ${cabecaDoPasso('Trilha inicial', mistborn()
+      ? 'É o seu “ofício” no começo: dá o primeiro talento e, quase sempre, uma graduação grátis. Pode ser uma trilha heroica ou uma trilha de Nascido do Metal, que dá poderes.'
+      : 'É o seu “ofício” no começo: dá uma graduação grátis numa perícia e o primeiro talento. Mais tarde dá para seguir outras trilhas ou virar Radiante.', 17)}
+    ${mistborn() ? '<h3 class="criacao__sub">Trilhas heroicas</h3>' : ''}
     <div class="escolhas">
       ${TRILHAS.map((t) => {
         const chave = talentoPorNome(t.talentoChave);
@@ -453,7 +569,47 @@ function pTrilha() {
             <span class="escolha__texto"><strong>${esc(t.talentoChave)}</strong>${chave?.resumo ? ` — ${esc(chave.resumo)}` : ''}</span>
           </button>`;
       }).join('')}
-    </div>`;
+    </div>
+    ${mistborn() ? trilhasDeMetal() : ''}`;
+}
+
+/* Mistborn: as cinco trilhas de Nascido do Metal e a escolha do poder. */
+function trilhasDeMetal() {
+  const kandra = rascunho.ancestralidade === 'Kandra';
+  const t = trilhaDeMetal();
+  const metais = metaisDaEra(rascunho.era);
+  const escolha = (arte) => {
+    const atual = rascunho.poderes.find((x) => x.arte === arte)?.metal || '';
+    return `
+      <label class="campo" style="margin-top:.6rem">
+        <span class="campo__rotulo">Seu poder de ${arte}</span>
+        <select data-poder="${arte}" aria-label="Seu poder de ${arte}">
+          <option value="">Escolha o metal</option>
+          ${metais.map((m) => `<option value="${esc(m.metal)}" ${m.metal === atual ? 'selected' : ''}>${esc(m.metal)}${arte === 'Alomancia' && m.brumoso ? ' (' + esc(m.brumoso) + ')' : ''}</option>`).join('')}
+        </select>
+      </label>`;
+  };
+  return `
+    <h3 class="criacao__sub">Trilhas de Nascido do Metal</h3>
+    <p class="campo__dica">${kandra ? 'Kandra não pode escolher trilha de Nascido do Metal.'
+      : 'Só dá para ter uma. O poder começa nascente (só a versão inicial) até você cumprir o objetivo de treino; a árvore de talentos do metal abre depois.'}</p>
+    <div class="escolhas">
+      ${TRILHAS_METAL.map((x) => {
+        const chave = talentoPorNome(x.talentoChave);
+        return `
+          <button type="button" class="escolha" data-acao="trilha" data-valor="${esc(x.nome)}"
+            aria-pressed="${rascunho.trilha === x.nome}" ${kandra ? 'disabled' : ''}>
+            <span class="escolha__titulo">${esc(x.nome)}
+              <span class="escolha__fonte">${esc(ORDENS_RADIANTES[x.nome].join(' e '))}</span></span>
+            <span class="escolha__texto">${esc(x.tema)}</span>
+            <span class="escolha__meta">${x.periciaInicial ? `Perícia grátis: ${esc(x.periciaInicial)}` : 'Sem perícia grátis'} · ${x.investidura ? 'Tem Investidura' : 'Sem Investidura: usa mentes de metal'}</span>
+            <span class="escolha__texto"><strong>${esc(x.talentoChave)}</strong>${chave?.resumo ? ` — ${esc(chave.resumo.slice(0, 220))}${chave.resumo.length > 220 ? '…' : ''}` : ''}</span>
+          </button>`;
+      }).join('')}
+    </div>
+    ${t ? (t.poderes === 'todos'
+      ? `<p class="criacao__ok">${esc(t.nome)}: você ganha todos os poderes de ${esc(t.arte)} da era ${rascunho.era}, todos nascentes${t.arte === 'Alomancia' ? ' (o Atium já vem completo)' : ''}.</p>`
+      : poderesParaEscolher().map(escolha).join('')) : ''}`;
 }
 
 /* ------------------------------------------------------------- 3 · atributos */
@@ -477,7 +633,7 @@ function pAtributos() {
     <div class="atributos-criacao">
       ${['fisico', 'cognitivo', 'espiritual'].map((reino) => `
         <section class="reino-criacao" data-reino="${reino}">
-          <h3 class="reino-criacao__titulo">${REINOS[reino].nome.replace(/s$/, '')} · defesa ${reino === 'fisico' ? defesaFisica(f) : reino === 'cognitivo' ? defesaCognitiva(f) : defesaEspiritual(f)}</h3>
+          <h3 class="reino-criacao__titulo">${REINOS[reino].defesa} · defesa ${reino === 'fisico' ? defesaFisica(f) : reino === 'cognitivo' ? defesaCognitiva(f) : defesaEspiritual(f)}</h3>
           ${ATRIBUTOS.filter((a) => a.reino === reino).map((a) => {
             const v = rascunho.atributos[a.id] || 0;
             const pericias = PERICIAS.filter((p) => p.atributo === a.id);
@@ -503,6 +659,12 @@ function pAtributos() {
 }
 
 /* ------------------------------------------------------------- 4 · perícias */
+/** Frase sobre as perícias de Arte Metálica que a trilha já põe na ficha. */
+function artesDaTrilha(t) {
+  return (ORDENS_RADIANTES[t.nome] || []).map((nome) => (t.periciaInicial === nome
+    ? `<strong>${esc(nome)}</strong> já entra com 2 graduações: 1 grátis da trilha e 1 do talento-chave.`
+    : `<strong>${esc(nome)}</strong> já entra com 1 graduação, do talento-chave.`)).join(' ');
+}
 function pPericias() {
   const sobra = graduacoesSobrando();
   const t = trilhaAtual();
@@ -542,7 +704,7 @@ function pPericias() {
   ].filter((s) => !rascunho.culturas.includes(s) && !escolhidas.includes(s));
 
   return `
-    ${cabecaDoPasso('Perícias e especialidades', `Você já tem 1 graduação grátis em <strong>${esc(inicial)}</strong>. Distribua mais ${CRIACAO.graduacoes}; nenhuma passa de ${CRIACAO.graduacaoMaxima} agora. O número à direita é o que você soma no d20 (atributo + graduações).`, 18)}
+    ${cabecaDoPasso('Perícias e especialidades', `${PERICIAS.some((p) => p.nome === inicial) ? `Você já tem 1 graduação grátis em <strong>${esc(inicial)}</strong>. Distribua mais` : 'Distribua'} ${CRIACAO.graduacoes}; nenhuma passa de ${CRIACAO.graduacaoMaxima} agora. O número à direita é o que você soma no d20 (atributo + graduações).${trilhaDeMetal() ? ' ' + artesDaTrilha(t) : ''}`, 18)}
 
     <div class="criacao__acoes">
       <div class="placar" data-estado="${sobra === 0 ? 'pronto' : sobra < 0 ? 'excedido' : ''}" role="status" aria-live="polite">
@@ -618,7 +780,9 @@ function pTalentos() {
   }).join('');
 
   let opcoes = '';
-  if (pacote) {
+  if (!escolheBonus()) {
+    opcoes = `<p class="campo__dica">Como ${esc(rascunho.ancestralidade.toLowerCase())}, seus talentos de ancestralidade já vêm prontos. Nada para escolher aqui.</p>`;
+  } else if (pacote) {
     if (cantor()) {
       const formas = pacote.talentos.cantor.filter((x) => /Mudar Forma/i.test(x.preRequisitos || '') && x.nome !== 'Mudar Forma');
       opcoes = `
@@ -628,6 +792,7 @@ function pTalentos() {
     } else {
       const daTrilha = pacote.talentos.heroicos
         .filter((x) => x.grupo === t.nome && x.nome !== t.talentoChave && conferirPreRequisitos(x, f).situacao === 'atende');
+      const deMetal = !!trilhaDeMetal();
       const chavesDeOutras = TRILHAS.filter((x) => x.nome !== t.nome)
         .map((x) => pacote.talentos.heroicos.find((y) => y.grupo === x.nome && normalizar(y.nome) === normalizar(x.talentoChave)) ||
           { nome: x.talentoChave, grupo: x.nome, preRequisitos: 'nenhum', resumo: '' });
@@ -636,14 +801,16 @@ function pTalentos() {
         .filter((x) => !/talento\s+(?!-?chave)/i.test(x.preRequisitos || '') || /chave/i.test(x.preRequisitos || ''));
       opcoes = `
         <h3 class="criacao__sub">Talento bônus de humano</h3>
-        <p class="campo__dica">Escolha um: outro talento da trilha ${esc(t.nome)} cujo pré-requisito você já cumpre, ou o talento-chave de outra trilha.</p>
-        <h4 class="criacao__grupo">Da trilha ${esc(t.nome)} <span class="criacao__contador">${daTrilha.length}</span></h4>
+        <p class="campo__dica">${deMetal
+          ? 'Escolha o talento-chave de uma trilha heroica: o talento bônus de humano tem que vir delas.'
+          : `Escolha um: outro talento da trilha ${esc(t.nome)} cujo pré-requisito você já cumpre, ou o talento-chave de outra trilha.`}</p>
+        ${deMetal ? '' : `<h4 class="criacao__grupo">Da trilha ${esc(t.nome)} <span class="criacao__contador">${daTrilha.length}</span></h4>
         ${daTrilha.length ? `<div class="escolhas">${daTrilha.map((x) => cartaoDeTalento(x, f, escolhido)).join('')}</div>`
-          : '<p class="campo__dica">Com as graduações atuais nenhum outro talento da trilha está liberado.</p>'}
+          : '<p class="campo__dica">Com as graduações atuais nenhum outro talento da trilha está liberado.</p>'}`}
         ${bloqueados.length ? `<details class="criacao__bloqueados"><summary>Quase lá: ${bloqueados.length} talento${bloqueados.length > 1 ? 's' : ''} da trilha ${bloqueados.length > 1 ? 'pedem' : 'pede'} outra graduação</summary>
           <ul>${bloqueados.map((x) => `<li><strong>${esc(x.nome)}</strong> — precisa de ${esc(x.preRequisitos)}</li>`).join('')}</ul>
           <p class="campo__dica">Volte ao passo Perícias se quiser liberar algum.</p></details>` : ''}
-        <h4 class="criacao__grupo">Talento-chave de outra trilha</h4>
+        <h4 class="criacao__grupo">Talento-chave de ${deMetal ? 'uma trilha heroica' : 'outra trilha'}</h4>
         <div class="escolhas">${chavesDeOutras.map((x) => cartaoDeTalento(x, f, escolhido)).join('')}</div>`;
     }
   } else {
@@ -661,7 +828,8 @@ function pTalentos() {
   }
 
   return `
-    ${cabecaDoPasso('Talentos', `Talentos são as habilidades especiais. ${cantor() ? 'Como cantor, você ganha Mudar Forma e escolhe um par de formas.' : 'Como humano, você escolhe um talento bônus.'} Bônus que mudam números entram na ficha sozinhos.`, 20)}
+    ${cabecaDoPasso('Talentos', `Talentos são as habilidades especiais. ${cantor() ? 'Como cantor, você ganha Mudar Forma e escolhe um par de formas.'
+      : escolheBonus() ? 'Como humano, você escolhe um talento bônus.' : 'Sua ancestralidade já dá os talentos dela.'} Bônus que mudam números entram na ficha sozinhos.`, 20)}
     <section class="cartao criacao__ganhos">
       <div class="cartao__cabeca"><h3>Você já tem</h3></div>
       <div class="cartao__corpo"><ul class="lista-simples">${fixosHtml}</ul></div>
@@ -670,6 +838,16 @@ function pTalentos() {
 }
 
 /* ------------------------------------------------------------- 6 · equipamento */
+const moeda = () => (mistborn() ? 'boxes' : 'marcos');
+const eraDois = () => mistborn() && Number(rascunho.era) === 2;
+/** Moeda do conjunto; na era 2 de Mistborn vale 10 vezes (cap.7). */
+const rolarMoeda = (expr) => rolarMarcos(expr) * (eraDois() ? 10 : 1);
+/** Armas do conjunto que existem na era: arma de fogo só na era 2. */
+const armasDaEra = (nomes) => nomes.filter((n) => {
+  const a = ARMAS.find((x) => x.nome === n);
+  return !a?.era || Number(rascunho.era) >= a.era;
+});
+
 function pEquipamento() {
   const doPacote = pacoteAtual()?.conjuntos || [];
   const nomes = Object.keys(CONJUNTOS);
@@ -681,7 +859,7 @@ function pEquipamento() {
     <h3 class="criacao__sub">Armas do conjunto <span class="criacao__contador">${rascunho.armas.filter(Boolean).length}/${c.armas.quantas}</span></h3>
     <p class="campo__dica">O ataque já sai somando a perícia: é exatamente o que vai na ficha.</p>
     <div class="armas-criacao">
-      ${c.armas.opcoes.map((nome) => {
+      ${armasDaEra(c.armas.opcoes).map((nome) => {
         const arma = ARMAS.find((a) => a.nome === nome);
         const escolhida = rascunho.armas.includes(nome);
         const l = linhaDeArma(f, armaDaFicha(nome));
@@ -698,16 +876,19 @@ function pEquipamento() {
     ? `<p class="criacao__alerta" role="note">${esc(armadura.nome)} é Desajeitada [${armadura.forca}]: com Força ${rascunho.atributos.for || 0} você fica Lento e com desvantagem nos ataques enquanto a vestir. Dá para tirar a armadura e jogar com deflexão 0.</p>` : '';
 
   return `
-    ${cabecaDoPasso('Equipamento', 'Escolha um conjunto inicial: ele traz armas, armadura, itens e esferas. O nome não prende a história — um Cortesão pode ter herdado ou roubado tudo.', 20)}
+    ${cabecaDoPasso('Equipamento', mistborn()
+      ? `Escolha um conjunto inicial: ele traz armas, armadura, itens e boxes (o dinheiro).${eraDois() ? ' Na era 2 a moeda rolada vale 10 vezes.' : ''} O nome não prende a história.`
+      : 'Escolha um conjunto inicial: ele traz armas, armadura, itens e esferas. O nome não prende a história — um Cortesão pode ter herdado ou roubado tudo.', 20)}
     <div class="escolhas escolhas--duas">
       ${nomes.map((nome) => {
         const mec = CONJUNTOS[nome];
         const texto = doPacote.find((x) => x.nome === nome)?.descricao || '';
         return `
           <button type="button" class="escolha" data-acao="conjunto" data-valor="${esc(nome)}" aria-pressed="${rascunho.conjunto === nome}">
-            <span class="escolha__titulo">${esc(nome)} <span class="escolha__fonte">p.243</span></span>
-            <span class="escolha__meta">${mec.armas.quantas ? `${mec.armas.quantas} arma${mec.armas.quantas > 1 ? 's' : ''}` : 'sem armas'}
-              · ${esc(mec.armadura || 'sem armadura')}${mec.marcos ? ` · ${mec.marcos} marcos` : ''}</span>
+            <span class="escolha__titulo">${esc(nome)} <span class="escolha__fonte">p.${mistborn() ? 254 : 243}</span></span>
+            <span class="escolha__meta">${mec.fixas ? esc(mec.fixas.join(', ')) + ' + ' : ''}${mec.armas.quantas ? `${mec.armas.quantas} arma${mec.armas.quantas > 1 ? 's' : ''}` : (mec.fixas ? '' : 'sem armas')}
+              · ${esc(mec.armadura || 'sem armadura')}${mec.marcos ? ` · ${mec.marcos} ${moeda()}` : ''}</span>
+            ${mec.nota && mistborn() ? `<span class="escolha__efeito">${esc(mec.nota)}</span>` : ''}
             ${texto ? `<span class="escolha__texto">${esc(texto.slice(0, 240))}${texto.length > 240 ? '…' : ''}</span>` : ''}
             ${mec.conexao ? `<span class="escolha__efeito">Conexão: ${esc(mec.conexao)}</span>` : ''}
           </button>`;
@@ -726,14 +907,14 @@ function pEquipamento() {
           </div>
         </section>
         <section class="cartao">
-          <div class="cartao__cabeca"><h3>Marcos</h3></div>
+          <div class="cartao__cabeca"><h3>${mistborn() ? 'Boxes' : 'Marcos'}</h3></div>
           <div class="cartao__corpo">
             ${c.marcos ? `
               <div class="linha linha--campo">
-                <label class="campo" style="flex:1"><span class="campo__rotulo">Marcos na algibeira (${c.marcos})</span>
+                <label class="campo" style="flex:1"><span class="campo__rotulo">${mistborn() ? 'Boxes' : 'Marcos'} na algibeira (${c.marcos}${eraDois() ? ' × 10' : ''})</span>
                   <input data-campo="marcos" inputmode="numeric" value="${esc(rascunho.marcos)}"></label>
-                <button type="button" class="btn" data-acao="rolar-marcos" data-valor="">Rolar ${c.marcos}</button>
-              </div>` : '<p>Este conjunto não traz esferas.</p>'}
+                <button type="button" class="btn" data-acao="rolar-marcos" data-valor="">Rolar ${c.marcos}${eraDois() ? ' × 10' : ''}</button>
+              </div>` : `<p>Este conjunto não traz ${mistborn() ? 'dinheiro' : 'esferas'}.</p>`}
             ${c.especialidade ? `<p class="campo__dica">Também dá a especialidade ${esc(c.especialidade)} (já somada).</p>` : ''}
           </div>
         </section>
@@ -760,11 +941,11 @@ function pHistoria() {
         ${rascunho.objetivos.map((o, i) => `
           <label class="so-leitor-de-tela" for="objetivo-${i}">Objetivo ${i + 1}</label>
           <input id="objetivo-${i}" data-campo="objetivo-${i}" value="${esc(o)}" style="margin-bottom:.4rem">`).join('')}
-        <span class="campo__dica">Metas concretas que dão recompensas ao serem cumpridas. Ex.: jurar o Primeiro Ideal.</span>
+        <span class="campo__dica">Metas concretas que dão recompensas ao serem cumpridas. Ex.: ${mistborn() ? 'treinar seu poder de metal.' : 'jurar o Primeiro Ideal.'}</span>
       </fieldset>
       ${campo('aparencia', 'Aparência', 'Altura, roupas, marcas que chamam atenção.', true)}
       ${campo('conexoes', 'Conexões', conexaoDoConjunto ? `O conjunto já anota: ${esc(conexaoDoConjunto)}.` : 'Pessoas e facções ligadas a você. Pode ficar em branco.', true)}
-      ${campo('anotacoes', 'Anotações', 'Qualquer coisa: ocupação, lealdades, personalidade, ordem Radiante que pretende seguir.', true)}
+      ${campo('anotacoes', 'Anotações', mistborn() ? 'Qualquer coisa: ocupação, lealdades, personalidade, se esconde ou não os poderes.' : 'Qualquer coisa: ocupação, lealdades, personalidade, ordem Radiante que pretende seguir.', true)}
     </div>`;
 }
 
@@ -818,8 +999,34 @@ function ligar() {
   });
 
   ligarAcoes(corpo, {
+    /* Trocar de jogo muda ancestralidade, culturas, trilhas e conjuntos:
+       o que já foi escolhido do outro jogo não vale mais. */
+    jogo(alvo) {
+      const novo = alvo.dataset.valor;
+      if (novo === rascunho.jogo) return;
+      Object.assign(rascunho, {
+        jogo: novo, ancestralidade: '', culturas: [], trilha: '', pericias: {}, talentos: [],
+        conjunto: '', armas: [], marcos: '', poderes: [], especialidadesExtras: [],
+      });
+      ultimosValores = {};
+      desenhar();
+    },
+    era(alvo) {
+      rascunho.era = Number(alvo.dataset.valor);
+      // poder de metal ou arma que não existe na era nova sai
+      const validos = metaisDaEra(rascunho.era).map((m) => m.metal);
+      rascunho.poderes = rascunho.poderes.filter((x) => validos.includes(x.metal));
+      rascunho.armas = armasDaEra(rascunho.armas);
+      desenhar();
+    },
+
     ancestralidade(alvo) {
       rascunho.ancestralidade = alvo.dataset.valor;
+      // kandra não pode ser Nascido do Metal
+      if (rascunho.ancestralidade === 'Kandra' && trilhaDeMetal()) {
+        rascunho.trilha = ''; rascunho.poderes = []; rascunho.pericias = {};
+        recado('Kandra não pode ser Nascido do Metal: escolha uma trilha heroica');
+      }
       rascunho.talentos = rascunho.talentos.filter((n) => talentosFixos().includes(n));
       desenhar();
     },
@@ -855,15 +1062,20 @@ function ligar() {
     },
 
     trilha(alvo) {
-      const nova = TRILHAS.find((t) => t.nome === alvo.dataset.valor);
+      const nova = TRILHAS.find((t) => t.nome === alvo.dataset.valor)
+        || TRILHAS_METAL.find((t) => t.nome === alvo.dataset.valor);
+      if (!nova) return;
       if (rascunho.trilha && rascunho.trilha !== nova.nome) {
         const tinha = Object.values(rascunho.pericias).reduce((a, b) => a + b, 0) > 1 || rascunho.talentos.length > 1;
         rascunho.pericias = {};        // a graduação grátis e o talento-chave mudam
         rascunho.talentos = [];
         if (tinha) recado('Trilha trocada: refaça as perícias e o talento bônus');
       }
+      if (rascunho.trilha !== nova.nome) rascunho.poderes = [];
       rascunho.trilha = nova.nome;
-      rascunho.pericias[nova.periciaInicial] = Math.max(1, rascunho.pericias[nova.periciaInicial] || 0);
+      if (PERICIAS.some((p) => p.nome === nova.periciaInicial)) {
+        rascunho.pericias[nova.periciaInicial] = Math.max(1, rascunho.pericias[nova.periciaInicial] || 0);
+      }
       desenhar();
     },
 
@@ -917,7 +1129,7 @@ function ligar() {
         rascunho.conjunto = alvo.dataset.valor;
         rascunho.armas = [];
         const c = CONJUNTOS[rascunho.conjunto];
-        rascunho.marcos = c.marcos ? String(rolarMarcos(c.marcos)) : '';
+        rascunho.marcos = c.marcos ? String(rolarMoeda(c.marcos)) : '';
         if (c.armas.quantas === 1 && c.armas.opcoes.length === 1) rascunho.armas = [...c.armas.opcoes];
       }
       desenhar();
@@ -936,9 +1148,9 @@ function ligar() {
 
     'rolar-marcos'() {
       const c = CONJUNTOS[rascunho.conjunto];
-      rascunho.marcos = String(rolarMarcos(c.marcos));
+      rascunho.marcos = String(rolarMoeda(c.marcos));
       desenhar();
-      recado(`${c.marcos}: ${rascunho.marcos} marcos`);
+      recado(`${c.marcos}${eraDois() ? ' × 10' : ''}: ${rascunho.marcos} ${moeda()}`);
     },
 
     async 'baixar-pdf'(alvo) {
@@ -965,6 +1177,13 @@ function ligar() {
         if (aviso) { const falta = PASSOS[passo].falta(); aviso.hidden = !falta.length; aviso.textContent = `Para continuar, falta ${juntarLista(falta)}.`; }
       }
     },
+  });
+  corpo.addEventListener('change', (ev) => {
+    const sel = ev.target.closest('[data-poder]');
+    if (!sel) return;
+    const arte = sel.dataset.poder;
+    rascunho.poderes = [...rascunho.poderes.filter((x) => x.arte !== arte), ...(sel.value ? [{ arte, metal: sel.value }] : [])];
+    desenhar();
   });
   corpo.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter') return;

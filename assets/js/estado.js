@@ -3,7 +3,9 @@
    Tudo mora no localStorage do próprio aparelho. Nada sai daqui.
    ========================================================================= */
 
-import { PERICIAS, FLUXOS, vidaMaxima, focoMaximo } from './sistema.js';
+import { PERICIAS, FLUXOS, vidaMaxima, focoMaximo, usarJogo, jogoAtual,
+         investiduraMaximaDe, trilhaMetalDe } from './sistema.js';
+import * as MB from './mistborn.js';
 
 const CHAVE = 'mesa-roshar:dados';
 const VERSAO = 1;
@@ -11,9 +13,20 @@ const VERSAO = 1;
 export const id = () =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-export function fichaNova(nome = 'Novo personagem') {
+/* Perícias e perícias Investidas de cada jogo, para preencher fichas antigas
+   sem depender de qual tabela está no lugar agora. */
+const SL = { pericias: [...PERICIAS], fluxos: [...FLUXOS] };   // lidas antes de qualquer troca
+const periciasDoJogo = (jogo) => (jogo === 'mistborn'
+  ? { pericias: MB.PERICIAS, fluxos: MB.FLUXOS } : SL);
+
+export function fichaNova(nome = 'Novo personagem', jogo = jogoAtual()) {
+  usarJogo(jogo);
   const f = {
     id: id(),
+    jogo: jogoAtual(),
+    era: jogoAtual() === 'mistborn' ? 1 : null,   // Mistborn: era 1 (Império Final) ou 2 (Wax e Wayne)
+    poderes: [],                     // Mistborn: { arte, metal, completo }
+    mentes: [],                      // Mistborn: mentes de metal { metal, cargas }
     nome, jogador: '',
     ancestralidade: '', cultura: '', trilhas: '',
     nivel: 1, radiante: false, ordem: '',   // ordem Radiante define os dois fluxos
@@ -60,8 +73,6 @@ function carregar() {
     dados.historico ??= [];
     dados.fichas.forEach((f) => {
       f.pericias ??= {}; f.fluxos ??= {};
-      PERICIAS.forEach((p) => { f.pericias[p.nome] ??= 0; });
-      FLUXOS.forEach((p) => { f.fluxos[p.nome] ??= 0; });
       f.periciasProprias ??= [];
       f.jogador ??= ''; f.marcos ??= ''; f.aparencia ??= ''; f.ordem ??= '';
       f.ideaisJurados ??= 0;
@@ -74,6 +85,11 @@ function carregar() {
           .map((texto) => ({ texto, progresso: 0 }));
       }
       f.objetivos ??= [];
+      f.jogo ??= 'stormlight'; f.era ??= f.jogo === 'mistborn' ? 1 : null;
+      f.poderes ??= []; f.mentes ??= [];
+      const doJogo = periciasDoJogo(f.jogo);
+      (doJogo.pericias || []).forEach((p) => { f.pericias[p.nome] ??= 0; });
+      (doJogo.fluxos || []).forEach((p) => { f.fluxos[p.nome] ??= 0; });
     });
     return dados;
   } catch (e) {
@@ -109,8 +125,20 @@ addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') gravarAgora();
 });
 
-export const fichaAtual = () =>
-  ST.fichas.find((f) => f.id === ST.fichaAtiva) || ST.fichas[0];
+/* Abrir a ficha já põe as regras do jogo dela no lugar: é por aqui que a
+   ficha, o construtor, o catálogo e a busca ficam no jogo certo. Em Mistborn,
+   a trilha de Nascido do Metal e a Investidura saem dos talentos. */
+export function fichaAtual() {
+  const f = ST.fichas.find((x) => x.id === ST.fichaAtiva) || ST.fichas[0];
+  if (!f) return f;
+  usarJogo(f.jogo);
+  if (f.jogo === 'mistborn') {
+    const trilha = trilhaMetalDe(f);
+    if (trilha) { f.ordem = trilha.nome; f.radiante = true; }
+    f.investiduraMaxima = investiduraMaximaDe(f);
+  }
+  return f;
+}
 
 export function adicionarFicha(ficha) {
   ST.fichas.push(ficha);
@@ -147,7 +175,7 @@ export function registrarRolagem(total, rotulo, conta) {
 export function descansoLongo(f) {
   f.vida = vidaMaxima(f);
   f.foco = focoMaximo(f);
-  if (f.radiante) f.investidura = f.investiduraMaxima || 0;
+  if (f.radiante) f.investidura = investiduraMaximaDe(f);
   const i = f.condicoes.indexOf('Exausto');
   if (i >= 0) f.condicoes.splice(i, 1);
   salvar();

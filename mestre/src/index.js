@@ -8,7 +8,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { perguntarAoMestre } from './ia.js';
-import { montarPedido, PERICIAS, CONDICOES } from './prompt.js';
+import { montarPedido, periciasDoJogo, condicoesDoJogo } from './prompt.js';
 
 const LOG_MAXIMO = 300;       // entradas guardadas por mesa
 const LOG_ENVIADO = 120;      // entradas mandadas a cada atualização
@@ -210,6 +210,7 @@ export class Sala extends DurableObject {
           titulo: corta(msg.titulo, 80).trim(),
           premissa: corta(msg.premissa, 1200).trim(),
           tom: ['aventura', 'misterio', 'sombria', 'leve'].includes(msg.tom) ? msg.tom : 'aventura',
+          jogo: msg.jogo === 'mistborn' ? 'mistborn' : 'stormlight',
           criadaEm: Date.now(),
           criadaPor: jogadores[pid]?.jogador || '',
         };
@@ -367,7 +368,7 @@ export class Sala extends DurableObject {
     for (const ef of Array.isArray(json.efeitos) ? json.efeitos.slice(0, 8) : []) {
       const pj = acharPj(ef.personagem);
       if (!pj) continue;
-      const condicao = CONDICOES.find((c) => normalizar(c) === normalizar(ef.condicao)) || '';
+      const condicao = condicoesDoJogo(e.campanha?.jogo).find((c) => normalizar(c) === normalizar(ef.condicao)) || '';
       const vida = Math.max(-200, Math.min(200, Math.round(Number(ef.vida) || 0)));
       const foco = Math.max(-50, Math.min(50, Math.round(Number(ef.foco) || 0)));
       if (!vida && !foco && !condicao) continue;
@@ -383,7 +384,7 @@ export class Sala extends DurableObject {
 
     for (const t of Array.isArray(json.testes) ? json.testes.slice(0, 6) : []) {
       const pj = acharPj(t.personagem);
-      const pericia = PERICIAS.find((p) => normalizar(p) === normalizar(t.pericia));
+      const pericia = periciasDoJogo(e.campanha?.jogo).find((p) => normalizar(p) === normalizar(t.pericia));
       if (!pj || !pericia || e.testes.some((x) => x.pid === pj.pid)) continue;
       e.testes.push({
         id: novoId(), pid: pj.pid, personagem: pj.nome, pericia,

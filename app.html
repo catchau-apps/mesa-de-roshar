@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="assets/css/componentes.css?v=15">
 <link rel="stylesheet" href="assets/css/layout.css?v=15">
 <link rel="stylesheet" href="assets/css/ficha.css?v=15">
-<link rel="stylesheet" href="assets/css/folha.css?v=15">
+<link rel="stylesheet" href="assets/css/folha.css?v=16">
 <link rel="stylesheet" href="assets/css/criacao.css?v=15">
 <link rel="stylesheet" href="assets/css/mestre.css?v=16">
 <script>
@@ -144,7 +144,8 @@
     <div class="pilha">
       <button class="btn btn--principal" data-acao="construtor">Criar personagem (passo a passo)</button>
       <button class="btn btn--ambar" id="menu-rascunho" data-acao="retomar" hidden>Retomar criação pausada</button>
-      <button class="btn" data-acao="ficha-branca">Ficha em branco</button>
+      <button class="btn" data-acao="ficha-branca" data-jogo="stormlight">Ficha em branco de Stormlight</button>
+      <button class="btn" data-acao="ficha-branca" data-jogo="mistborn">Ficha em branco de Mistborn</button>
       <button class="btn" data-acao="duplicar">Duplicar ficha atual</button>
       <hr style="border:none;border-top:1px solid var(--borda);margin:.25rem 0">
       <button class="btn" data-acao="exportar">Exportar tudo (backup)</button>
@@ -165,6 +166,6 @@
 <div class="recado" id="recado" role="status" aria-live="polite" data-visivel="false"></div>
 
 <script src="assets/js/tema.js?v=15"></script>
-<script type="module" src="assets/js/app.js?v=16"></script>
+<script type="module" src="assets/js/app.js?v=17"></script>
 </body>
 </html>

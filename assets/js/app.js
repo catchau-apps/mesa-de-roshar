@@ -7,6 +7,7 @@ import { ST, salvar, gravarAgora, fichaAtual, fichaNova, adicionarFicha,
          seFalharAoSalvar } from './estado.js';
 import { prepararPacoteDaMesa, lerMetaDaMesa, destrancarPacote } from './pacote.js';
 import { $, $$, esc, recado, confirmar, ligarAcoes } from './ui.js';
+import { ligarEscolhas } from './escolha.js';
 import { iniciarFicha, desenharFicha } from './painel-ficha.js';
 import { iniciarDados, desenharDados, rolarPericiaDireto, rolarArma } from './painel-dados.js';
 import { iniciarRegras, desenharRegras } from './painel-regras.js';
@@ -101,7 +102,7 @@ async function pedirSenhaDaMesa() {
 function desenharSeletor() {
   const seletor = $('#seletor-ficha');
   seletor.innerHTML = ST.fichas
-    .map((f) => `<option value="${f.id}" ${f.id === ST.fichaAtiva ? 'selected' : ''}>${esc(f.nome)}${f.jogo === 'mistborn' ? ' · Mistborn' : ''}</option>`)
+    .map((f) => `<option value="${f.id}" ${f.id === ST.fichaAtiva ? 'selected' : ''}>${esc(f.nome)}${f.jogo === 'mistborn' ? ' · Mistborn' : ' · Stormlight'}</option>`)
     .join('');
 }
 
@@ -119,6 +120,7 @@ function abrirMenu() {
 
 /* ------------------------------------------------------------------ início */
 async function iniciar() {
+  ligarEscolhas();
   seFalharAoSalvar(() => {
     recado('Não consegui salvar: o armazenamento do navegador está cheio.');
   });
@@ -191,7 +193,7 @@ async function iniciar() {
       recado('Ficha excluída');
     },
 
-    exportar() { $('#menu').close(); exportarTudo(); recado('Backup baixado'); },
+    exportar() { $('#menu').close(); exportarTudo(); recado('Cópia baixada: veja a pasta Downloads'); },
     importar() { $('#arquivo-backup').click(); },
   });
 
@@ -204,7 +206,7 @@ async function iniciar() {
       desenharSeletor();
       atualizarBotaoRascunho();
       irPara('ficha');
-      recado('Backup importado');
+      recado('Cópia aberta: suas fichas voltaram');
     } catch (e) {
       recado('Arquivo inválido: ' + e.message);
     }

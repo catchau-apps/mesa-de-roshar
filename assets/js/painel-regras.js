@@ -82,7 +82,7 @@ function comPacote() {
     <div class="painel__cabeca">
       <div><h2>Regras</h2><p>${paginas} páginas ${mistborn ? (livros.length > 1 ? 'dos livros de Mistborn' : 'do livro de Mistborn') : 'dos livros de Stormlight'}. A busca segue o jogo da ficha aberta.</p></div>
       <div class="painel__acoes">
-        <button class="btn btn--pequeno btn--perigo" data-acao="remover-pacote">Remover pacote</button>
+        <button class="btn btn--pequeno btn--perigo" data-acao="remover-pacote">Apagar os livros deste aparelho</button>
       </div>
     </div>
 
@@ -161,9 +161,9 @@ function ligar() {
 
     async 'remover-pacote'() {
       const ok = await confirmar({
-        titulo: 'Remover o pacote?',
-        texto: 'A busca de regras e os talentos do construtor voltam a ficar indisponíveis. Suas fichas não são afetadas.',
-        confirmar: 'Remover', perigo: true,
+        titulo: 'Apagar os livros deste aparelho?',
+        texto: 'A busca de regras e os talentos do livro somem até você digitar a senha da mesa de novo. Suas fichas continuam aqui.',
+        confirmar: 'Apagar os livros', perigo: true,
       });
       if (!ok) return;
       await removerPacote();

@@ -466,7 +466,7 @@ function artesMetalicas(f) {
       <select data-novo-poder="metal" aria-label="Metal do novo poder">
         ${metais.map((m) => `<option value="${esc(m.metal)}">${esc(m.metal)}${m.brumoso ? ' (' + esc(m.brumoso) + ')' : ''}</option>`).join('')}
       </select>
-      <button type="button" data-acao="poder-add">+ Poder</button>
+      <button type="button" data-acao="poder-add">Pôr poder</button>
     </div>
     ${trilha?.poderes === 'todos' ? `
       <div class="entrada-folha" style="padding-top:0">
@@ -520,7 +520,7 @@ function listaEtiquetas(lista, itens, marcador, acaoAoTocar = '') {
     </div>
     <div class="entrada-folha">
       <input data-novo="${lista}" placeholder="${esc(marcador)}" aria-label="${esc(marcador)}">
-      <button type="button" data-acao="por-item" data-lista="${lista}">Add</button>
+      <button type="button" data-acao="por-item" data-lista="${lista}">Pôr</button>
     </div>`;
 }
 
@@ -575,7 +575,7 @@ function armasETalentos(f) {
             </span>
           </div>`).join('')}
         <div class="entrada-folha">
-          <button type="button" data-acao="nova-arma">+ Arma</button>
+          <button type="button" data-acao="nova-arma">+ Pôr arma</button>
         </div>`, 'caixa-armas')}
 
       ${moldura(`
@@ -583,11 +583,11 @@ function armasETalentos(f) {
         ${listaTalentos(f)}
         <div class="entrada-folha">
           <input data-novo="talentos" placeholder="Nome do talento" aria-label="Nome do talento">
-          <button type="button" data-acao="por-item" data-lista="talentos">Add</button>
+          <button type="button" data-acao="por-item" data-lista="talentos">Pôr</button>
         </div>
         <div class="entrada-folha" style="padding-top:0">
           <button type="button" data-acao="ver-talentos" style="width:100%">
-            Buscar no livro…
+            Escolher no livro…
           </button>
         </div>`)}
     </div>`;

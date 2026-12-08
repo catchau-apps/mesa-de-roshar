@@ -154,3 +154,86 @@ dialog::backdrop{ background:rgba(20,16,12,.55); backdrop-filter:blur(3px) }
 /* A etiqueta cresce com o texto e nunca passa da largura da caixa. */
 .etiqueta{ max-width:100%; text-align:left }
 .etiqueta__abrir{ min-width:0; overflow-wrap:anywhere }
+
+/* ---------- lista de escolha (no lugar do <select>; ver escolha.js) ---------- */
+.lista-escolha-escondida{
+  position:absolute !important; width:1px !important; height:1px !important; min-height:0 !important;
+  padding:0 !important; margin:-1px !important; overflow:hidden; clip-path:inset(50%);
+  border:0 !important; white-space:nowrap; opacity:0; pointer-events:none;
+}
+.lista-escolha-botao{
+  display:flex; align-items:center; gap:.5rem; width:100%; min-height:44px;
+  font:inherit; font-size:.95rem; color:var(--tinta); text-align:left; cursor:pointer;
+  background:var(--papel); border:1px solid var(--borda-forte); border-radius:var(--r-p);
+  padding:.5em .7em .5em .75em;
+  transition:border-color var(--transicao), box-shadow var(--transicao), background var(--transicao);
+}
+.lista-escolha-botao:hover:not(:disabled){ border-color:var(--luz) }
+.lista-escolha-botao[aria-expanded="true"]{ border-color:var(--luz); box-shadow:0 0 0 3px color-mix(in srgb, var(--luz) 20%, transparent) }
+.lista-escolha-botao:disabled{ opacity:.55; cursor:not-allowed }
+.lista-escolha-botao__texto{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.lista-escolha-botao--vazio .lista-escolha-botao__texto{ color:var(--tinta-3) }
+.lista-escolha-botao svg{ width:18px; height:18px; flex:none; color:var(--tinta-3); transition:transform var(--transicao) }
+.lista-escolha-botao[aria-expanded="true"] svg{ transform:rotate(180deg); color:var(--luz) }
+
+.lista-escolha{
+  position:fixed; inset:auto; margin:0; padding:0; z-index:1000;
+  display:flex; flex-direction:column; overflow:hidden;
+  background:var(--superficie); color:var(--tinta);
+  border:1px solid var(--borda-forte); border-radius:var(--r-m); box-shadow:var(--sombra-3);
+  animation:escolha-entra 120ms ease-out;
+}
+.lista-escolha__cabeca{ display:none }
+.lista-escolha__filtro{ margin:.5rem .5rem .25rem; width:auto; min-height:40px; font-size:.92rem }
+.lista-escolha__lista{ list-style:none; margin:0; padding:.3rem; overflow-y:auto; overscroll-behavior:contain; outline:none }
+.lista-escolha__grupo{
+  padding:.6rem .6rem .25rem; font-size:.7rem; font-weight:700; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--tinta-3);
+}
+.lista-escolha__grupo:not(:first-child){ margin-top:.25rem; border-top:1px solid var(--borda) }
+.lista-escolha__item{
+  display:flex; align-items:center; gap:.5rem; min-height:40px; padding:.45rem .6rem;
+  border-radius:var(--r-p); cursor:pointer; font-size:.93rem; line-height:1.3;
+}
+.lista-escolha__item--dentro{ padding-left:.6rem }
+.lista-escolha__item[data-ativo]{ background:var(--superficie-2) }
+.lista-escolha__item:hover{ background:var(--superficie-2) }
+.lista-escolha__item[aria-selected="true"]{ color:var(--luz); font-weight:600 }
+.lista-escolha__item[aria-disabled="true"]{ color:var(--tinta-3); cursor:not-allowed; opacity:.7 }
+.lista-escolha__marca{ width:16px; height:16px; flex:none; visibility:hidden }
+.lista-escolha__item[aria-selected="true"] .lista-escolha__marca{ visibility:visible }
+.lista-escolha__nada{ padding:1rem .6rem; color:var(--tinta-3); font-size:.9rem; text-align:center }
+
+/* celular: abre por baixo da tela, com título e botão de fechar */
+.lista-escolha--folha{
+  left:0; right:0; bottom:0; top:auto; width:100%; max-width:100%; max-height:78vh;
+  border-radius:var(--r-g) var(--r-g) 0 0; border-bottom:0;
+  padding-bottom:env(safe-area-inset-bottom);
+  animation:escolha-sobe 180ms cubic-bezier(.2,.7,.3,1);
+}
+.lista-escolha--folha .lista-escolha__cabeca{
+  display:flex; align-items:center; gap:.5rem; padding:.75rem .75rem .35rem 1rem;
+  font-family:var(--f-titulo); font-size:1.05rem;
+}
+.lista-escolha--folha .lista-escolha__fechar{
+  margin-left:auto; width:44px; height:44px; border:0; border-radius:50%;
+  background:var(--superficie-2); color:var(--tinta); font-size:1rem; cursor:pointer;
+}
+.lista-escolha--folha .lista-escolha__item{ min-height:48px; font-size:1rem }
+.lista-escolha--folha::backdrop{ background:rgba(20,16,12,.5) }
+@keyframes escolha-entra{ from{ opacity:0; transform:translateY(-4px) } }
+@keyframes escolha-sobe{ from{ transform:translateY(100%) } }
+@media (prefers-reduced-motion: reduce){ .lista-escolha, .lista-escolha--folha{ animation:none } }
+/* onde o select tinha medida própria, o botão herda a mesma */
+.cabecalho__acoes > .lista-escolha-botao{ min-width:0; flex:1 1 auto; width:auto; min-height:40px; padding-block:.35rem }
+.linha-pericia--propria .lista-escolha-botao{ width:auto; min-height:28px; padding:.1rem .35rem; font-size:.72rem; gap:.2rem }
+.linha-pericia--propria .lista-escolha-botao svg{ width:14px; height:14px }
+.arma-folha .lista-escolha-botao{
+  min-height:30px; padding:.15rem .2rem; font-size:.82rem; border:0; border-bottom:1px solid var(--borda);
+  border-radius:0; background:transparent;
+}
+.arma-folha .lista-escolha-botao svg{ width:14px; height:14px }
+.entrada-folha .lista-escolha-botao{
+  flex:1 1 0; min-width:0; width:auto; min-height:34px; padding:.2rem .3rem; font-size:.85rem;
+  border:0; border-bottom:1px solid var(--borda); border-radius:0; background:transparent;
+}

@@ -288,12 +288,12 @@
 .etiquetas-folha{ display:flex; flex-wrap:wrap; gap:.3rem; padding:.3rem .55rem }
 .entrada-folha{ display:flex; gap:.35rem; padding:.35rem .55rem .55rem }
 .entrada-folha input{ border-bottom:1px solid var(--borda); font-size:.85rem }
-.entrada-folha button{
+.entrada-folha button:not(.lista-escolha-botao){
   flex:none; padding:.2rem .6rem; font-size:.78rem; border-radius:5px; cursor:pointer;
   border:1px solid var(--borda-forte); background:var(--papel); color:var(--tinta-2);
   font-family:inherit; transition:var(--transicao);
 }
-.entrada-folha button:hover{ background:var(--luz); border-color:var(--luz); color:#fff }
+.entrada-folha button:not(.lista-escolha-botao):hover{ background:var(--luz); border-color:var(--luz); color:#fff }
 
 /* ---------- objetivos, com os três círculos de progresso ---------- */
 .objetivo-folha{ display:flex; align-items:center; gap:.5rem; padding:.15rem .55rem }
@@ -408,14 +408,57 @@
 
 /* ---------- catálogo de talentos ---------- */
 dialog.catalogo{
-  max-width:min(760px, calc(100vw - 1.5rem));
-  width:100%; height:min(88vh, 900px);
-  display:flex; flex-direction:column; padding:0;
+  max-width:min(1080px, calc(100vw - 1.5rem));
+  width:100%; height:min(90vh, 940px);
+  display:flex; flex-direction:column; padding:0; overflow:hidden;
 }
 dialog.catalogo:not([open]){ display:none }
-.catalogo__topo{ padding:1rem 1.1rem .8rem; border-bottom:1px solid var(--borda); background:var(--superficie) }
-.catalogo__lista{ flex:1; overflow-y:auto; padding:1rem 1.1rem 1.25rem; display:grid; gap:.7rem }
-
+.catalogo__topo{ padding:1rem 1.25rem .85rem; border-bottom:1px solid var(--borda); background:var(--superficie); display:grid; gap:.7rem }
+.catalogo__cabeca{ display:flex; align-items:flex-start; gap:.75rem }
+.catalogo__cabeca h2{ font-size:1.3rem }
+.catalogo__sub{ margin:.2rem 0 0; font-size:.85rem; color:var(--tinta-3) }
+.catalogo__x{ margin-left:auto; width:44px; height:44px; padding:0; flex:none }
+.catalogo__tipos, .catalogo__grupos-celular{ display:none }
+.catalogo__corpo{ flex:1; min-height:0; display:grid; grid-template-columns:250px 1fr }
+.catalogo__coluna{
+  overflow-y:auto; overscroll-behavior:contain; padding:.6rem .5rem 1rem;
+  border-right:1px solid var(--borda); background:var(--papel-2);
+}
+.catalogo__bloco{ margin-top:.5rem; padding-top:.5rem; border-top:1px solid var(--borda) }
+.catalogo__filtro{
+  display:flex; align-items:center; gap:.5rem; width:100%; min-height:36px;
+  padding:.35rem .6rem .35rem 1.1rem; border:0; border-radius:var(--r-p);
+  background:none; color:var(--tinta-2); font:inherit; font-size:.88rem; text-align:left; cursor:pointer;
+}
+.catalogo__filtro span{ flex:1; min-width:0; overflow-wrap:anywhere }
+.catalogo__filtro small{ color:var(--tinta-3); font-size:.75rem; font-variant-numeric:tabular-nums }
+.catalogo__filtro:hover{ background:var(--superficie-2); color:var(--tinta) }
+.catalogo__filtro--topo, .catalogo__filtro--tipo{ padding-left:.6rem; font-weight:650; color:var(--tinta) }
+.catalogo__filtro--tipo{ font-size:.8rem; letter-spacing:.06em; text-transform:uppercase }
+.catalogo__filtro[aria-pressed="true"]{ background:var(--luz-fundo); color:var(--luz); font-weight:650 }
+.catalogo__filtro[aria-pressed="true"] small{ color:var(--luz) }
+.catalogo__direita{ min-height:0; display:flex; flex-direction:column }
+.catalogo__barra{
+  display:flex; align-items:center; flex-wrap:wrap; gap:.4rem 1rem; padding:.6rem 1.25rem;
+  border-bottom:1px solid var(--borda); font-size:.85rem; color:var(--tinta-3);
+}
+.catalogo__so{ margin-left:auto; display:flex; align-items:center; gap:.5rem; cursor:pointer; color:var(--tinta-2); min-height:36px }
+.catalogo__so input{ width:18px; height:18px; min-height:auto; accent-color:var(--luz) }
+.catalogo__lista{ flex:1; overflow-y:auto; overscroll-behavior:contain; padding:1rem 1.25rem 1.5rem; display:grid; gap:.7rem; align-content:start }
+.talento__ja{ font-size:.85rem; color:var(--verde); font-weight:600 }
+button.link{ border:0; background:none; padding:0; font:inherit; color:var(--luz); text-decoration:underline; cursor:pointer }
+@media (max-width: 760px){
+  dialog.catalogo{ max-width:100vw; width:100vw; height:100dvh; max-height:100dvh; margin:0; border-radius:0; border:0 }
+  .catalogo__topo{ padding:.75rem .9rem .7rem }
+  .catalogo__corpo{ grid-template-columns:1fr }
+  .catalogo__coluna{ display:none }
+  .catalogo__tipos{ display:flex; gap:.4rem; overflow-x:auto; scrollbar-width:none; margin:0 -.9rem; padding:0 .9rem }
+  .catalogo__tipos::-webkit-scrollbar{ display:none }
+  .catalogo__tipos .etiqueta{ flex:none; min-height:36px; white-space:nowrap }
+  .catalogo__grupos-celular:not(:empty){ display:block }
+  .catalogo__barra{ padding:.5rem .9rem }
+  .catalogo__lista{ padding:.8rem .9rem 1.5rem }
+}
 .talento{
   padding:.85rem 1rem; border-radius:var(--r-m);
   background:var(--superficie-2); border:1px solid var(--borda);
@@ -548,3 +591,4 @@ dialog.catalogo:not([open]){ display:none }
 .acao-radiante__ver:hover{ background:var(--luz-fundo) }
 .acao-radiante__ver .selo{ justify-self:start }
 .acao-radiante__nome{ font-weight:650; font-size:.85rem; line-height:1.3 }
+.catalogo__mais{ justify-self:center; margin-top:.3rem }

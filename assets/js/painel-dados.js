@@ -84,7 +84,7 @@ export function desenharDados() {
             <label class="campo">
               <span class="campo__rotulo">Perícia</span>
               <select data-campo="pericia">
-                <option value="">— livre —</option>
+                <option value="">Sem perícia (só o modificador)</option>
                 ${lista.map((p) => `<option value="${esc(p.nome)}"${escolha.rotulo === p.nome ? ' selected' : ''}>${esc(p.nome)} (${sinal(modificador(f, p))})</option>`).join('')}
               </select>
             </label>
@@ -103,7 +103,7 @@ export function desenharDados() {
             <input type="checkbox" data-campo="trama" ${escolha.trama ? 'checked' : ''}
                    style="width:18px;height:18px;min-height:auto;accent-color:var(--ambar)">
             <span><strong style="color:var(--ambar)">Aumentar as apostas</strong>
-              <span class="campo__dica" style="display:inline">— rola o dado de trama (p.8)</span></span>
+              <span class="campo__dica" style="display:inline">— rola o dado de trama (página 8)</span></span>
           </label>
 
           <button class="btn btn--principal" data-acao="rolar" style="min-height:52px;font-size:1.05rem">

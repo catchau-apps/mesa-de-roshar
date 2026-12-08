@@ -35,7 +35,7 @@ export function desenharCombate() {
       </div>
       <div class="painel__acoes">
         <button class="btn btn--principal btn--pequeno" data-acao="nova-rodada">Nova rodada</button>
-        <button class="btn btn--pequeno btn--perigo" data-acao="zerar">Zerar</button>
+        <button class="btn btn--pequeno btn--perigo" data-acao="zerar">Encerrar combate</button>
       </div>
     </div>
 
@@ -45,8 +45,8 @@ export function desenharCombate() {
         <div class="linha">
           <input data-nome placeholder="Nome" style="flex:2;min-width:150px" aria-label="Nome do combatente">
           <input data-vida type="number" placeholder="Vida" style="flex:1;min-width:88px" aria-label="Vida">
-          <button class="btn btn--pequeno btn--principal" data-acao="add" data-lado="pj">+ PJ</button>
-          <button class="btn btn--pequeno btn--ambar" data-acao="add" data-lado="pnj">+ PNJ</button>
+          <button class="btn btn--pequeno btn--principal" data-acao="add" data-lado="pj">+ Jogador</button>
+          <button class="btn btn--pequeno btn--ambar" data-acao="add" data-lado="pnj">+ Inimigo ou aliado</button>
         </div>
         ${ST.fichas.length ? `
           <div class="linha" style="margin-top:.75rem">
@@ -102,9 +102,9 @@ function ligar() {
 
     async zerar() {
       const ok = await confirmar({
-        titulo: 'Zerar o combate?',
+        titulo: 'Encerrar o combate?',
         texto: 'Todos os combatentes saem da lista e a contagem volta para a rodada 1.',
-        confirmar: 'Zerar', perigo: true,
+        confirmar: 'Encerrar combate', perigo: true,
       });
       if (!ok) return;
       ST.combate = { rodada: 1, ordem: [] };

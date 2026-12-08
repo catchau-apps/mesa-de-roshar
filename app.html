@@ -13,10 +13,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,500;0,600;1,500&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="assets/css/base.css?v=15">
-<link rel="stylesheet" href="assets/css/componentes.css?v=15">
+<link rel="stylesheet" href="assets/css/componentes.css?v=17">
 <link rel="stylesheet" href="assets/css/layout.css?v=15">
 <link rel="stylesheet" href="assets/css/ficha.css?v=15">
-<link rel="stylesheet" href="assets/css/folha.css?v=16">
+<link rel="stylesheet" href="assets/css/folha.css?v=17">
 <link rel="stylesheet" href="assets/css/criacao.css?v=15">
 <link rel="stylesheet" href="assets/css/mestre.css?v=16">
 <script>
@@ -148,14 +148,14 @@
       <button class="btn" data-acao="ficha-branca" data-jogo="mistborn">Ficha em branco de Mistborn</button>
       <button class="btn" data-acao="duplicar">Duplicar ficha atual</button>
       <hr style="border:none;border-top:1px solid var(--borda);margin:.25rem 0">
-      <button class="btn" data-acao="exportar">Exportar tudo (backup)</button>
-      <button class="btn" data-acao="importar">Importar backup</button>
+      <button class="btn" data-acao="exportar">Baixar uma cópia de tudo</button>
+      <button class="btn" data-acao="importar">Abrir uma cópia baixada</button>
       <button class="btn btn--perigo" data-acao="excluir">Excluir ficha atual</button>
     </div>
     <input type="file" id="arquivo-backup" accept=".json,application/json" hidden>
     <p class="campo__dica" style="margin-top:1rem">
-      Tudo fica guardado neste aparelho. Faça um backup de vez em quando —
-      e outro antes de limpar os dados do navegador.
+      Tudo fica guardado neste aparelho. Baixe uma cópia de vez em quando —
+      e outra antes de limpar os dados do navegador.
     </p>
   </div>
   <div class="dialogo__pe">
@@ -166,6 +166,6 @@
 <div class="recado" id="recado" role="status" aria-live="polite" data-visivel="false"></div>
 
 <script src="assets/js/tema.js?v=15"></script>
-<script type="module" src="assets/js/app.js?v=18"></script>
+<script type="module" src="assets/js/app.js?v=19"></script>
 </body>
 </html>

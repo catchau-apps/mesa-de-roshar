@@ -460,7 +460,7 @@ const cabecaDoPasso = (nome, explicacao, pagina) => {
   const pg = mistborn() ? PAGINAS_MISTBORN[passo] : pagina;
   return `
   <h2 class="criacao__titulo" tabindex="-1">${esc(nome)}</h2>
-  <p class="criacao__explica">${explicacao}${pg ? ` <span class="criacao__pagina">Guia de Regras${mistborn() ? ' de Mistborn' : ''}, p.${pg}</span>` : ''}</p>`;
+  <p class="criacao__explica">${explicacao}${pg ? ` <span class="criacao__pagina">Guia de Regras${mistborn() ? ' de Mistborn' : ''}, página ${pg}</span>` : ''}</p>`;
 };
 
 /* Resumo ao vivo: o número que mudou com o último toque pisca. */
